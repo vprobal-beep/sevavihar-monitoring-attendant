@@ -1,0 +1,6 @@
+{
+  "name": "SevaVihar Control Panel",
+  "description": "Real-time elder care device monitoring, alert queue management, and regional safety dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
