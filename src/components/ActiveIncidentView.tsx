@@ -5,12 +5,14 @@ import {
   ClipboardPen,
   MapPin,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Navigation,
   Phone,
   PhoneCall,
   PhoneOff,
   PhoneOutgoing,
+  Send,
   Smartphone,
   User,
   Watch,
@@ -57,6 +59,15 @@ interface TimelineEvent {
   label: string;
   timestamp: string;
   tone: 'neutral' | 'active' | 'failed' | 'emergency';
+}
+
+interface SupervisorMessage {
+  id: string;
+  sender: 'supervisor' | 'attendant';
+  senderName: string;
+  text: string;
+  timestamp: string;
+  isEnquiry?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -130,6 +141,83 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   const [fullscreenMapOpen, setFullscreenMapOpen] = useState(false);
   const [inlineMapZoom, setInlineMapZoom] = useState(1);
   const [modalMapZoom, setModalMapZoom] = useState(1.2);
+  const [messageBoxOpen, setMessageBoxOpen] = useState(false);
+  const [messages, setMessages] = useState<SupervisorMessage[]>([]);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [draftMessage, setDraftMessage] = useState('');
+  const promptedPhasesRef = useRef<Set<string>>(new Set());
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const getOrCreateAudioContext = useCallback((): AudioContext | null => {
+    if (typeof window === 'undefined') return null;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+      audioCtxRef.current = new AudioCtx();
+    }
+    if (audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  }, []);
+
+  // Keep Web Audio unlocked on any user gesture inside the alert screen
+  useEffect(() => {
+    const unlock = () => {
+      getOrCreateAudioContext();
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [getOrCreateAudioContext]);
+
+  const playIncomingMessageSound = useCallback(() => {
+    try {
+      const ctx = getOrCreateAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const playTone = (
+        freq: number,
+        startOffset: number,
+        duration: number,
+        peakGain: number,
+        type: OscillatorType = 'sine'
+      ) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.0001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(
+          peakGain,
+          now + startOffset + 0.015
+        );
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          now + startOffset + duration
+        );
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + duration + 0.02);
+      };
+
+      // Crisp 3-note incoming supervisor message chime
+      playTone(783.99, 0, 0.16, 0.14, 'triangle'); // G5
+      playTone(1046.5, 0.11, 0.18, 0.16, 'sine'); // C6
+      playTone(1318.51, 0.22, 0.28, 0.15, 'sine'); // E6
+    } catch {
+      // Ignore audio errors if blocked by browser autoplay policy
+    }
+  }, [getOrCreateAudioContext]);
 
   useEffect(() => {
     if (!fullscreenMapOpen) return;
@@ -473,6 +561,67 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       }
       return [...prev, updatedEvent];
     });
+  };
+
+  // Automatically pop up the Supervisor Message Box with an enquiry 5 seconds after the Call 112 button appears
+  useEffect(() => {
+    const hasCall112Button =
+      phase === 'mobile-unanswered' || phase === 'mobile-ended';
+    if (!hasCall112Button || promptedPhasesRef.current.has(phase)) return;
+
+    const timer = window.setTimeout(() => {
+      if (promptedPhasesRef.current.has(phase)) return;
+      promptedPhasesRef.current.add(phase);
+
+      const nowLabel = formatClock(new Date());
+      const enquiryText =
+        phase === 'mobile-unanswered'
+          ? `Enquiry on ${incident.incidentCode} (${incident.parentName}): Wearable (${incident.deviceId}) and mobile (${incident.parentPhone}) did not connect. Please confirm if you are dialing 112 for ${incident.lastLocation} or if contact was established.`
+          : `Enquiry on ${incident.incidentCode} (${incident.parentName}): Mobile call ended following ${incident.alertType} (${incident.severity}) alert. Please confirm whether 112 emergency dispatch is needed at ${incident.lastLocation} or if the case is ready to complete.`;
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `sup-enquiry-${phase}-${Date.now()}`,
+          sender: 'supervisor',
+          senderName: 'Vikram Deshmukh',
+          text: enquiryText,
+          timestamp: nowLabel,
+          isEnquiry: true,
+        },
+      ]);
+      setMessageBoxOpen(true);
+      setUnreadMessages(0);
+      playIncomingMessageSound();
+    }, 5_000);
+
+    return () => window.clearTimeout(timer);
+  }, [phase, incident, playIncomingMessageSound]);
+
+  useEffect(() => {
+    if (!messageBoxOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [messageBoxOpen, messages.length]);
+
+  const handleSendMessage = (overrideText?: string) => {
+    const trimmed = (overrideText ?? draftMessage).trim();
+    if (!trimmed) return;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `att-reply-${Date.now()}`,
+        sender: 'attendant',
+        senderName: 'You',
+        text: trimmed,
+        timestamp: formatClock(new Date()),
+      },
+    ]);
+    if (overrideText === undefined) {
+      setDraftMessage('');
+    }
   };
 
   const wearableTotalSec =
@@ -1184,80 +1333,227 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           <div className="h-1" />
         </section>
 
-        {/* Right Card: Incident Timeline (Same fixed height as Call Card) */}
-        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-5 flex flex-col shadow-2xs h-[510px] overflow-hidden">
-          <h2 className="text-[16px] font-bold text-[#1A202C] leading-5 shrink-0">
-            Incident timeline
-          </h2>
+        {/* Right Card: Incident Timeline OR Supervisor Message Box (Same fixed height as Call Card) */}
+        {messageBoxOpen ? (
+          <section
+            aria-label="Supervisor Messages"
+            className="sv-chatbox-enter bg-white rounded-[12px] p-4 flex flex-col h-[510px] overflow-hidden border border-[#A7DFC0] ring-2 ring-[#11895E]/15 shadow-[0_20px_44px_-10px_rgba(17,137,94,0.24),0_10px_22px_-6px_rgba(15,23,42,0.14)] transition-shadow duration-300"
+          >
+            {/* Message Box Header */}
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F0F2F1] shrink-0">
+              <div className="min-w-0">
+                <h2 className="text-[15.5px] font-bold text-[#1A202C] leading-tight truncate">
+                  Vikram Deshmukh
+                </h2>
+                <p className="text-[12px] font-medium text-[#64748B] leading-tight mt-0.5 truncate">
+                  Supervisor
+                </p>
+              </div>
 
-          <div className="relative flex-1 min-h-0 mt-3">
-            <div
-              ref={timelineScrollRef}
-              onScroll={updateTimelineFade}
-              className="h-full overflow-y-auto sv-timeline-scroll pr-2 pl-1.5 py-3"
-            >
-              <ol className="relative space-y-5">
-                {timeline.map((event, idx) => {
-                  const isLast = idx === timeline.length - 1;
-                  const dotColor =
-                    event.tone === 'failed'
-                      ? 'bg-[#DC2626]'
-                      : event.tone === 'emergency'
-                      ? 'bg-[#B91C1C] ring-4 ring-[#FEE2E2]'
-                      : event.tone === 'active'
-                      ? 'bg-[#11895E]'
-                      : 'bg-[#64748B]';
-
-                  return (
-                    <li
-                      key={event.id}
-                      className="relative flex items-start gap-3"
-                    >
-                      {!isLast && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-[4.5px] top-3.5 bottom-[-22px] w-px bg-[#E2E8F0]"
-                        />
-                      )}
-                      <span
-                        className={`mt-1.5 size-[10px] rounded-full shrink-0 ${dotColor}`}
-                      />
-                      <div className="min-w-0">
-                        <p
-                          className={`text-[14px] font-semibold leading-5 ${
-                            event.tone === 'failed' ||
-                            event.tone === 'emergency'
-                              ? 'text-[#B91C1C]'
-                              : 'text-[#1A202C]'
-                          }`}
-                        >
-                          {event.label}
-                        </p>
-                        <p className="text-[12.5px] text-[#64748B] leading-4 mt-0.5 tabular-nums">
-                          {event.timestamp}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+              <button
+                type="button"
+                onClick={() => setMessageBoxOpen(false)}
+                aria-label="Close message box"
+                title="Close and view Incident timeline"
+                className="size-7.5 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#475569] hover:text-[#1A202C] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
 
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-white via-white/85 to-transparent transition-opacity duration-200 ${
-                timelineFade.top ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-white via-white/85 to-transparent transition-opacity duration-200 ${
-                timelineFade.bottom ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          </div>
-        </section>
+            {/* Messages Thread */}
+            <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll py-3 pr-1 space-y-3 select-text">
+              {messages.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center px-3">
+                  <span className="size-11 rounded-full bg-[#F1F5F9] text-[#64748B] flex items-center justify-center mb-2.5">
+                    <MessageSquare className="w-5 h-5" aria-hidden="true" />
+                  </span>
+                  <p className="text-[13.5px] font-bold text-[#1A202C]">
+                    No supervisor messages yet
+                  </p>
+                  <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed">
+                    Enquiries from the Shift Supervisor regarding{' '}
+                    {incident.incidentCode} will appear here.
+                  </p>
+                </div>
+              ) : (
+                messages.map((msg) =>
+                  msg.sender === 'supervisor' ? (
+                    <div key={msg.id} className="sv-msg-enter flex flex-col items-start">
+                      <div className="w-full rounded-[12px] rounded-tl-[4px] border border-[#C6ECD9] bg-[#F4FBF7] px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#1A202C] shadow-2xs">
+                        {msg.text}
+                      </div>
+                      <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                        {msg.timestamp}
+                      </span>
+                    </div>
+                  ) : (
+                    <div key={msg.id} className="sv-msg-enter flex flex-col items-end">
+                      <div className="max-w-[90%] rounded-[12px] rounded-tr-[4px] bg-[#064E3B] text-white px-3 py-2 text-[12.5px] leading-[1.45] shadow-2xs">
+                        {msg.text}
+                      </div>
+                      <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                        {msg.timestamp}
+                      </span>
+                    </div>
+                  )
+                )
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Quick Replies + Composer */}
+            <div className="pt-2.5 border-t border-[#F0F2F1] shrink-0 space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Calling 112 now',
+                  'Contacting family',
+                  'False alarm',
+                ].map((quickText) => (
+                  <button
+                    key={quickText}
+                    type="button"
+                    onClick={() => handleSendMessage(quickText)}
+                    className="h-6.5 px-2.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] hover:bg-[#E8F8F0] hover:border-[#11895E]/40 text-[11px] font-semibold text-[#064E3B] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {quickText}
+                  </button>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSendMessage();
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={draftMessage}
+                  onChange={(e) => setDraftMessage(e.target.value)}
+                  placeholder="Reply to supervisor..."
+                  aria-label="Reply to supervisor"
+                  className="flex-1 min-w-0 h-9 px-3.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] text-[12.5px] text-[#1A202C] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#11895E] focus:bg-white transition-colors"
+                />
+                <button
+                  type="submit"
+                  disabled={!draftMessage.trim()}
+                  aria-label="Send reply"
+                  className="size-9 rounded-full bg-[#064E3B] hover:bg-[#053E2F] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </form>
+            </div>
+          </section>
+        ) : (
+          <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-5 flex flex-col shadow-2xs h-[510px] overflow-hidden">
+            <h2 className="text-[16px] font-bold text-[#1A202C] leading-5 shrink-0">
+              Incident timeline
+            </h2>
+
+            <div className="relative flex-1 min-h-0 mt-3">
+              <div
+                ref={timelineScrollRef}
+                onScroll={updateTimelineFade}
+                className="h-full overflow-y-auto sv-timeline-scroll pr-2 pl-1.5 py-3"
+              >
+                <ol className="relative space-y-5">
+                  {timeline.map((event, idx) => {
+                    const isLast = idx === timeline.length - 1;
+                    const dotColor =
+                      event.tone === 'failed'
+                        ? 'bg-[#DC2626]'
+                        : event.tone === 'emergency'
+                        ? 'bg-[#B91C1C] ring-4 ring-[#FEE2E2]'
+                        : event.tone === 'active'
+                        ? 'bg-[#11895E]'
+                        : 'bg-[#64748B]';
+
+                    return (
+                      <li
+                        key={event.id}
+                        className="relative flex items-start gap-3"
+                      >
+                        {!isLast && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute left-[4.5px] top-3.5 bottom-[-22px] w-px bg-[#E2E8F0]"
+                          />
+                        )}
+                        <span
+                          className={`mt-1.5 size-[10px] rounded-full shrink-0 ${dotColor}`}
+                        />
+                        <div className="min-w-0">
+                          <p
+                            className={`text-[14px] font-semibold leading-5 ${
+                              event.tone === 'failed' ||
+                              event.tone === 'emergency'
+                                ? 'text-[#B91C1C]'
+                                : 'text-[#1A202C]'
+                            }`}
+                          >
+                            {event.label}
+                          </p>
+                          <p className="text-[12.5px] text-[#64748B] leading-4 mt-0.5 tabular-nums">
+                            {event.timestamp}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-white via-white/85 to-transparent transition-opacity duration-200 ${
+                  timelineFade.top ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-white via-white/85 to-transparent transition-opacity duration-200 ${
+                  timelineFade.bottom ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            </div>
+          </section>
+        )}
       </div>
+
+      {/* Floating Message Icon */}
+      <button
+        type="button"
+        onClick={() => {
+          setMessageBoxOpen((prev) => {
+            const next = !prev;
+            if (next) {
+              setUnreadMessages(0);
+            }
+            return next;
+          });
+        }}
+        aria-label={
+          messageBoxOpen ? 'Close supervisor messages' : 'Open supervisor messages'
+        }
+        title={
+          messageBoxOpen ? 'Show Incident timeline' : 'Open Supervisor Messages'
+        }
+        className={`fixed bottom-5 right-5 z-40 size-13 rounded-full shadow-lg flex items-center justify-center transition-all cursor-pointer active:scale-95 border ${
+          messageBoxOpen
+            ? 'bg-white text-[#064E3B] border-[#C6ECD9] hover:bg-[#F4FBF7]'
+            : 'bg-[#064E3B] text-white border-[#053E2F] hover:bg-[#053E2F]'
+        }`}
+      >
+        <MessageSquare className="w-5.5 h-5.5 stroke-[2]" aria-hidden="true" />
+        {!messageBoxOpen && unreadMessages > 0 && (
+          <span className="absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-[#DC2626] border-2 border-white text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
+            {unreadMessages}
+          </span>
+        )}
+      </button>
 
       {/* Prefilled Emergency Call Log Modal */}
       <LogEmergencyCallModal
