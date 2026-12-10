@@ -161,7 +161,7 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
   const [isConnected, setIsConnected] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [isAvailable, setIsAvailable] = useState<boolean>(true);
+  const [isAvailable, setIsAvailable] = useState<boolean>(false);
   const [incomingAlert, setIncomingAlert] = useState<AlertQueueItem | null>(
     null
   );
@@ -358,31 +358,14 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
           <AttendantActivityDashboard
             isConnected={isConnected}
             isAvailable={isAvailable}
+            onAvailabilityChange={handleAvailabilityChange}
             sessionDeclinedDelta={sessionDeclinedDelta}
             sessionResolvedDelta={sessionResolvedDelta}
           />
         )}
       </main>
 
-      {/* Bottom-Right System Connectivity Indicator */}
-      <div
-        role="status"
-        aria-live="polite"
-        className="fixed bottom-4 right-6 z-30 flex items-center gap-2 select-none"
-      >
-        <span
-          className={`w-2 h-2 rounded-full shrink-0 ${
-            isConnected ? 'bg-[#11895E]' : 'bg-[#D62E2E]'
-          }`}
-        />
-        <span
-          className={`text-[12px] font-medium leading-none ${
-            isConnected ? 'text-[#64748B]' : 'text-[#B52217] font-semibold'
-          }`}
-        >
-          {isConnected ? 'System connected' : 'System disconnected'}
-        </span>
-      </div>
+
 
       {/* Incoming Emergency Alert Modal */}
       {incomingAlert && !acceptedIncident && (

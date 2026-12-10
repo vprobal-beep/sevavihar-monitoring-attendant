@@ -81,7 +81,7 @@ export const AttendantHeader: React.FC<AttendantHeaderProps> = ({
 
   return (
     <>
-      <header className="w-full bg-[#F1EEED] relative lg:sticky lg:top-[44px] flex items-center justify-between h-[70px] sm:h-[80px] lg:h-[100px] z-40 px-4 sm:px-6 lg:px-[30px] py-2 sm:py-3 lg:py-[20px] gap-2 select-none">
+      <header className="w-full bg-[#F1EEED] relative lg:sticky lg:top-[44px] z-40 h-[70px] sm:h-[80px] lg:h-[100px] flex items-center justify-between px-4 sm:px-6 lg:px-8 xl:px-10 select-none">
         {/* Left: SevaVihar Logo + Brand Name + Monitoring Attendant Role Identifier */}
         <div className="flex items-center gap-2 sm:gap-3 w-auto shrink-0 min-w-0">
           <div className="h-[34px] w-[34px] sm:h-[50px] sm:w-[50px] lg:h-[55px] lg:w-[55px] overflow-hidden relative shrink-0">

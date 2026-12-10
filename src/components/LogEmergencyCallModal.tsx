@@ -81,7 +81,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[520px] rounded-[24px] bg-white shadow-[0px_24px_48px_-12px_rgba(0,0,0,0.28)] p-6 text-left select-none"
+        className="w-full max-w-[540px] rounded-[24px] bg-white shadow-[0px_24px_48px_-12px_rgba(0,0,0,0.28)] p-6 sm:p-7 text-left select-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -93,7 +93,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
             />
             <h2
               id="log-emergency-call-title"
-              className="text-[18px] sm:text-[20px] font-bold text-[#1A202C] leading-6 truncate"
+              className="text-[19px] sm:text-[21px] font-bold text-[#1A202C] leading-6 truncate"
             >
               {modalTitle}
             </h2>
@@ -114,7 +114,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
             <div>
               <label
                 htmlFor="call-log-date"
-                className="block text-[14px] font-semibold text-[#1A202C] mb-1.5"
+                className="block text-[15.5px] font-semibold text-[#1A202C] mb-1.5"
               >
                 Date
               </label>
@@ -123,14 +123,14 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full h-11 rounded-[10px] bg-[#F3F4F6] border border-[#E5E7EB] px-3.5 text-[14px] font-medium text-[#1A202C] tabular-nums focus:outline-none focus:bg-white focus:border-[#11895E] focus:ring-2 focus:ring-[#11895E]/15 transition-colors"
+                className="w-full h-11 rounded-[10px] bg-[#F3F4F6] border border-[#E5E7EB] px-3.5 text-[15.5px] font-medium text-[#1A202C] tabular-nums focus:outline-none focus:bg-white focus:border-[#11895E] focus:ring-2 focus:ring-[#11895E]/15 transition-colors"
               />
             </div>
 
             <div>
               <label
                 htmlFor="call-log-time"
-                className="block text-[14px] font-semibold text-[#1A202C] mb-1.5"
+                className="block text-[15.5px] font-semibold text-[#1A202C] mb-1.5"
               >
                 Time
               </label>
@@ -139,7 +139,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="w-full h-11 rounded-[10px] bg-[#F3F4F6] border border-[#E5E7EB] px-3.5 text-[14px] font-medium text-[#1A202C] tabular-nums focus:outline-none focus:bg-white focus:border-[#11895E] focus:ring-2 focus:ring-[#11895E]/15 transition-colors"
+                className="w-full h-11 rounded-[10px] bg-[#F3F4F6] border border-[#E5E7EB] px-3.5 text-[15.5px] font-medium text-[#1A202C] tabular-nums focus:outline-none focus:bg-white focus:border-[#11895E] focus:ring-2 focus:ring-[#11895E]/15 transition-colors"
               />
             </div>
           </div>
@@ -148,7 +148,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
           <div>
             <label
               htmlFor="call-log-reference"
-              className="block text-[14px] font-semibold text-[#1A202C] mb-1.5"
+              className="block text-[15.5px] font-semibold text-[#1A202C] mb-1.5"
             >
               Call &amp; Incident Details
             </label>
@@ -158,7 +158,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
               value={callReference}
               onChange={(e) => setCallReference(e.target.value)}
               placeholder="Incident code, person, and emergency line contacted"
-              className="w-full h-11 rounded-[10px] bg-[#F3F4F6] border border-[#E5E7EB] px-3.5 text-[13.5px] font-medium text-[#1A202C] focus:outline-none focus:bg-white focus:border-[#11895E] focus:ring-2 focus:ring-[#11895E]/15 transition-colors"
+              className="w-full h-11 rounded-[10px] bg-[#F3F4F6] border border-[#E5E7EB] px-3.5 text-[15px] font-medium text-[#1A202C] focus:outline-none focus:bg-white focus:border-[#11895E] focus:ring-2 focus:ring-[#11895E]/15 transition-colors"
             />
           </div>
 
@@ -166,11 +166,11 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
           <div>
             <label
               htmlFor="call-log-summary"
-              className="block text-[14px] font-semibold text-[#1A202C]"
+              className="block text-[15.5px] font-semibold text-[#1A202C]"
             >
               Situation Updates
             </label>
-            <p className="text-[12.5px] text-[#64748B] mt-0.5 mb-2">
+            <p className="text-[14px] text-[#64748B] mt-0.5 mb-2">
               Review or edit the prefilled call summary and coordination details.
             </p>
             <div className="relative rounded-[12px] border border-[#E2E8F0] bg-white focus-within:border-[#11895E] focus-within:ring-2 focus-within:ring-[#11895E]/15 transition-colors">
@@ -181,9 +181,9 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
                 value={summary}
                 onChange={(e) => setSummary(e.target.value.slice(0, MAX_CHARS))}
                 placeholder="Enter situation updates (e.g., current condition, actions taken, observations...)"
-                className="w-full rounded-[12px] bg-transparent px-3.5 pt-3 pb-7 text-[13.5px] leading-[1.55] text-[#1A202C] placeholder:text-[#94A3B8] resize-none focus:outline-none"
+                className="w-full rounded-[12px] bg-transparent px-3.5 pt-3 pb-8 text-[15px] leading-[1.55] text-[#1A202C] placeholder:text-[#94A3B8] resize-none focus:outline-none"
               />
-              <span className="pointer-events-none absolute bottom-2.5 right-3.5 text-[11.5px] text-[#64748B] tabular-nums">
+              <span className="pointer-events-none absolute bottom-2.5 right-3.5 text-[13px] text-[#64748B] tabular-nums">
                 {summary.length} / {MAX_CHARS} Characters
               </span>
             </div>
@@ -194,7 +194,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
             <button
               type="submit"
               disabled={!canSave}
-              className="w-full h-[44px] rounded-full bg-[#064E3B] hover:bg-[#053E2F] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[14.5px] font-semibold transition-colors cursor-pointer"
+              className="w-full h-[46px] rounded-full bg-[#064E3B] hover:bg-[#053E2F] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[16px] font-semibold transition-colors cursor-pointer"
             >
               Save note
             </button>

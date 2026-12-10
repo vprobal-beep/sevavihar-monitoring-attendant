@@ -99,6 +99,7 @@ const SHIFT_OPTIONS: ShiftPeriod[] = [
 interface AttendantActivityDashboardProps {
   isConnected: boolean;
   isAvailable?: boolean;
+  onAvailabilityChange?: (available: boolean) => void;
   sessionDeclinedDelta?: number;
   sessionResolvedDelta?: number;
   sessionEmergencyDelta?: number;
@@ -108,7 +109,8 @@ export const AttendantActivityDashboard: React.FC<
   AttendantActivityDashboardProps
 > = ({
   isConnected,
-  isAvailable = true,
+  isAvailable = false,
+  onAvailabilityChange,
   sessionDeclinedDelta = 0,
   sessionResolvedDelta = 0,
   sessionEmergencyDelta = 0,
@@ -163,13 +165,13 @@ export const AttendantActivityDashboard: React.FC<
       key: 'handled',
       label: 'Handled',
       value: metrics.handled,
-      color: '#196B49',
+      color: '#1B6A47',
     },
     {
       key: 'resolved',
       label: 'Resolved',
       value: metrics.resolved,
-      color: '#A7DFC0',
+      color: '#9CD5B5',
     },
     {
       key: 'escalated',
@@ -181,13 +183,13 @@ export const AttendantActivityDashboard: React.FC<
       key: 'falseAlerts',
       label: 'False Alerts',
       value: metrics.falseAlerts,
-      color: '#CBD5E1',
+      color: '#C8D3DE',
     },
   ];
 
-  // Donut SVG geometry (clockwise from 12 o'clock)
-  const radius = 84;
-  const strokeWidth = 30;
+  // Donut SVG geometry (clockwise from 12 o'clock matching reference)
+  const radius = 72;
+  const strokeWidth = 26;
   const circumference = 2 * Math.PI * radius;
   let cumulativeFraction = 0;
 
@@ -249,7 +251,7 @@ export const AttendantActivityDashboard: React.FC<
   ];
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-[30px] py-5 sm:py-6 flex flex-col gap-4 select-none">
+    <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 flex flex-col gap-4 select-none">
       {/* Top Bar: My Activity Heading + Period Selector */}
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-[22px] sm:text-[24px] font-bold text-[#1A202C] leading-7 tracking-tight">
@@ -350,21 +352,21 @@ export const AttendantActivityDashboard: React.FC<
         })}
       </div>
 
-      {/* Bottom 2-Column Row: Compact Incident Breakdown Chart + Wide Standby Card */}
-      <div className="grid grid-cols-1 lg:grid-cols-[390px_minmax(0,1fr)] xl:grid-cols-[430px_minmax(0,1fr)] gap-4 items-stretch">
-        {/* Left Card: Total Incidents Donut & Legend */}
-        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-5 xl:p-6 flex flex-col sm:flex-row items-center justify-center gap-5 xl:gap-6 shadow-2xs min-h-[340px]">
-          {/* Donut Chart */}
-          <div className="relative w-[164px] h-[164px] xl:w-[174px] xl:h-[174px] shrink-0 flex items-center justify-center">
+      {/* Bottom 2-Column Row: Incident Breakdown Chart + Wide Standby Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-[450px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)] gap-4 items-stretch">
+        {/* Left Card: Total Incidents Donut (Top, Larger) & Side-by-Side Legends (Bottom) */}
+        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-5 sm:p-6 flex flex-col items-center justify-center gap-7 shadow-2xs h-[510px] overflow-hidden">
+          {/* Larger Donut Chart on Top */}
+          <div className="relative w-[225px] h-[225px] sm:w-[250px] sm:h-[250px] xl:w-[270px] xl:h-[270px] shrink-0 flex items-center justify-center">
             <svg
-              viewBox="0 0 204 204"
+              viewBox="0 0 180 180"
               className="w-full h-full -rotate-90"
               role="img"
               aria-label={`Total incidents ${totalIncidents}`}
             >
               <circle
-                cx="102"
-                cy="102"
+                cx="90"
+                cy="90"
                 r={radius}
                 fill="none"
                 stroke="#F1F5F9"
@@ -375,8 +377,8 @@ export const AttendantActivityDashboard: React.FC<
                 return (
                   <circle
                     key={seg.key}
-                    cx="102"
-                    cy="102"
+                    cx="90"
+                    cy="90"
                     r={radius}
                     fill="none"
                     stroke={seg.color}
@@ -392,11 +394,11 @@ export const AttendantActivityDashboard: React.FC<
               })}
             </svg>
 
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-              <span className="text-[28px] font-bold text-[#1C1C1C] leading-none tabular-nums">
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none select-none">
+              <span className="text-[42px] xl:text-[46px] font-bold text-[#1C1C1C] leading-none tracking-tight tabular-nums">
                 {totalIncidents}
               </span>
-              <span className="mt-1 text-[12px] font-medium text-[#64748B] leading-3.5">
+              <span className="mt-1.5 text-[15px] font-medium text-[#64748B] leading-snug text-center">
                 Total
                 <br />
                 Incidents
@@ -404,8 +406,8 @@ export const AttendantActivityDashboard: React.FC<
             </div>
           </div>
 
-          {/* Breakdown List */}
-          <div className="w-full sm:w-[155px] xl:w-[168px] shrink-0 divide-y divide-[#EDF1EF]">
+          {/* Side-by-Side Breakdown Legends at Bottom */}
+          <div className="w-full pt-5 border-t border-[#EDF2F7] grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-3 sm:gap-2 shrink-0">
             {breakdownItems.map((item) => {
               const isHighlighted = hoveredSlice === item.key;
               return (
@@ -413,21 +415,21 @@ export const AttendantActivityDashboard: React.FC<
                   key={item.key}
                   onMouseEnter={() => setHoveredSlice(item.key)}
                   onMouseLeave={() => setHoveredSlice(null)}
-                  className={`py-2.5 flex items-center justify-between gap-3 transition-colors rounded-md px-1.5 -mx-1.5 ${
+                  className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-[8px] transition-colors cursor-pointer ${
                     isHighlighted ? 'bg-[#F8FAFC]' : ''
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
                     <span
-                      className="size-2.5 rounded-full shrink-0"
+                      className="w-[10px] h-[10px] rounded-full shrink-0"
                       style={{ backgroundColor: item.color }}
                       aria-hidden="true"
                     />
-                    <span className="text-[13.5px] font-medium text-[#475569] truncate">
+                    <span className="text-[13.5px] font-medium text-[#334155]">
                       {item.label}
                     </span>
                   </div>
-                  <span className="text-[14px] font-bold text-[#1A202C] tabular-nums shrink-0">
+                  <span className="mt-1 text-[20px] font-bold text-[#0F172A] tabular-nums leading-none">
                     {item.value}
                   </span>
                 </div>
@@ -437,7 +439,7 @@ export const AttendantActivityDashboard: React.FC<
         </section>
 
         {/* Right Card: Ready to Receive Alerts / Not Available State */}
-        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-6 sm:p-8 flex flex-col items-center justify-center text-center shadow-2xs min-h-[340px]">
+        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-6 sm:p-8 flex flex-col items-center justify-center text-center shadow-2xs h-[510px] overflow-hidden">
           <div className="flex flex-col items-center text-center max-w-md w-full">
             {!isConnected ? (
               <div
@@ -478,44 +480,36 @@ export const AttendantActivityDashboard: React.FC<
                 : 'Your status is set to Not Available.'}
             </p>
 
-            <p className="mt-1.5 text-[13px] sm:text-[14px] font-normal text-[#64748B] leading-[1.5]">
-              {!isConnected
-                ? 'Emergency alert delivery will resume automatically once reconnected.'
-                : isAvailable
-                ? 'An alert will appear automatically when your assistance is required.'
-                : 'Incoming alerts are stopped until you switch back to Available.'}
-            </p>
-
-            <div
-              role="status"
-              aria-live="polite"
-              className="mt-6 inline-flex items-center gap-2"
-            >
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  !isConnected
-                    ? 'bg-[#D97706]'
-                    : isAvailable
-                    ? 'bg-[#11895E]'
-                    : 'bg-[#64748B]'
-                }`}
-              />
-              <span
-                className={`text-[13px] font-semibold leading-none ${
-                  !isConnected
-                    ? 'text-[#953D00]'
-                    : isAvailable
-                    ? 'text-[#0D6E4B]'
-                    : 'text-[#475569]'
-                }`}
-              >
+            {(!isConnected || isAvailable) && (
+              <p className="mt-1.5 text-[13px] sm:text-[14px] font-normal text-[#64748B] leading-[1.5]">
                 {!isConnected
-                  ? 'Monitoring paused'
-                  : isAvailable
-                  ? 'Monitoring active'
-                  : 'Alerts stopped'}
-              </span>
-            </div>
+                  ? 'Emergency alert delivery will resume automatically once reconnected.'
+                  : 'An alert will appear automatically when your assistance is required.'}
+              </p>
+            )}
+
+            {onAvailabilityChange && isConnected && (
+              <div className="mt-6 inline-flex items-center gap-3">
+                <span className="text-[14px] font-bold text-[#1A202C]">
+                  Available
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isAvailable}
+                  onClick={() => onAvailabilityChange(!isAvailable)}
+                  className={`w-11 h-6 flex items-center rounded-full p-1 duration-300 cursor-pointer ${
+                    isAvailable ? 'bg-[#11895E]' : 'bg-[#CBD5E1]'
+                  }`}
+                >
+                  <div
+                    className={`bg-white w-4 h-4 rounded-full shadow-md transform duration-300 ${
+                      isAvailable ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
           </div>
         </section>
       </div>
