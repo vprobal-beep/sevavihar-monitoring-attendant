@@ -325,7 +325,7 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleSelectInstance(instance.id)}
-                className={`h-7 px-3 rounded-md text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`h-7 px-3 rounded-full text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   isActive
                     ? 'bg-[#11895E] text-white shadow-2xs'
                     : 'bg-[#1E293B] text-[#CBD5E1] hover:bg-[#334155] hover:text-white'

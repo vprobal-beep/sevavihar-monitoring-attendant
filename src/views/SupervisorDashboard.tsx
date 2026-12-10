@@ -595,7 +595,7 @@ export const SupervisorDashboard: React.FC = () => {
                       type="button"
                       onClick={handleFilterButtonClick}
                       disabled={filterButtonMode === 'filter'}
-                      className={`box-border flex flex-row items-center justify-center px-[20px] py-[8px] gap-[8px] w-full sm:w-[153px] h-[58px] bg-[#11895E] rounded-[8px] shrink-0 text-white transition-colors ${
+                      className={`box-border flex flex-row items-center justify-center px-[20px] py-[8px] gap-[8px] w-full sm:w-[153px] h-[58px] bg-[#11895E] rounded-full shrink-0 text-white transition-colors ${
                         filterButtonMode === 'filter'
                           ? 'cursor-default opacity-80'
                           : 'hover:bg-[#0B6E4B] cursor-pointer'

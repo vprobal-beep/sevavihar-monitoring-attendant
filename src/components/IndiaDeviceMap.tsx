@@ -322,7 +322,7 @@ export const IndiaDeviceMap: React.FC<IndiaDeviceMapProps> = ({
         type="button"
         onClick={handleResetView}
         title="Reset map view to see all devices"
-        className={`absolute z-20 bg-white hover:bg-gray-50 text-gray-700 font-medium text-xs px-3 py-2.5 rounded-xl shadow-md border border-gray-200 flex items-center gap-1.5 transition-all cursor-pointer select-none active:scale-95 ${
+        className={`absolute z-20 bg-white hover:bg-gray-50 text-gray-700 font-medium text-xs px-3.5 py-2.5 rounded-full shadow-md border border-gray-200 flex items-center gap-1.5 transition-all cursor-pointer select-none active:scale-95 ${
           isExpanded ? 'top-[116px] right-20' : 'top-5 right-18'
         }`}
       >
@@ -339,7 +339,7 @@ export const IndiaDeviceMap: React.FC<IndiaDeviceMapProps> = ({
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
           title={isExpanded ? 'Minimize Map' : 'Expand Map'}
-          className="p-2.5 bg-white rounded-xl border border-gray-200 text-gray-700 hover:text-gray-900 hover:bg-gray-50 shadow-md flex items-center justify-center transition-all focus:outline-none cursor-pointer"
+          className="p-2.5 bg-white rounded-full border border-gray-200 text-gray-700 hover:text-gray-900 hover:bg-gray-50 shadow-md flex items-center justify-center transition-all focus:outline-none cursor-pointer"
         >
           {isExpanded ? (
             <Minimize2 className="w-4 h-4 text-gray-800 shrink-0" />
@@ -350,7 +350,7 @@ export const IndiaDeviceMap: React.FC<IndiaDeviceMapProps> = ({
       </div>
 
       {/* Bottom-Right Zoom Controls */}
-      <div className="absolute bottom-5 right-5 z-20 flex flex-col bg-white rounded-xl border border-gray-200 shadow-md overflow-hidden">
+      <div className="absolute bottom-5 right-5 z-20 flex flex-col bg-white rounded-full border border-gray-200 shadow-md overflow-hidden">
         <button
           type="button"
           onClick={() => setZoom((z) => Math.min(2.6, +(z + 0.25).toFixed(2)))}
@@ -696,7 +696,7 @@ export const IndiaDeviceMap: React.FC<IndiaDeviceMapProps> = ({
                         }
                         title={`Call parent ${activePin.name}`}
                         aria-label={`Call parent ${activePin.name}`}
-                        className="inline-flex shrink-0 items-center justify-center rounded-[10px] border border-[#DCE5E0] bg-white text-[#064632] transition-colors hover:border-[#054830] hover:bg-[#054830] hover:text-white size-[36px] cursor-pointer"
+                        className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#DCE5E0] bg-white text-[#064632] transition-colors hover:border-[#054830] hover:bg-[#054830] hover:text-white size-[36px] cursor-pointer"
                       >
                         <PhoneCall className="w-4 h-4" />
                       </button>
@@ -707,7 +707,7 @@ export const IndiaDeviceMap: React.FC<IndiaDeviceMapProps> = ({
                           setSelectedPinId(null);
                           setHoveredPinId(null);
                         }}
-                        className="shrink-0 self-start rounded p-1 text-[#657587] hover:bg-[#F3F7F5] hover:text-[#063C2C] cursor-pointer"
+                        className="shrink-0 self-start rounded-full p-1 text-[#657587] hover:bg-[#F3F7F5] hover:text-[#063C2C] cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -834,7 +834,7 @@ export const IndiaDeviceMap: React.FC<IndiaDeviceMapProps> = ({
                                 }
                                 title={`Call ${contact.name}`}
                                 aria-label={`Call ${contact.name}`}
-                                className="inline-flex shrink-0 items-center justify-center rounded-[10px] border border-[#DCE5E0] bg-white text-[#064632] transition-colors hover:border-[#054830] hover:bg-[#054830] hover:text-white size-[32px] cursor-pointer"
+                                className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#DCE5E0] bg-white text-[#064632] transition-colors hover:border-[#054830] hover:bg-[#054830] hover:text-white size-[32px] cursor-pointer"
                               >
                                 <PhoneCall className="w-3.5 h-3.5" />
                               </button>
@@ -849,14 +849,14 @@ export const IndiaDeviceMap: React.FC<IndiaDeviceMapProps> = ({
                       <button
                         type="button"
                         onClick={() => setPopupViewMode('customer')}
-                        className="h-9 px-3 shrink-0 cursor-pointer rounded-[10px] border border-[#DCE5E0] bg-white text-[13px] font-semibold text-[#1A202C] transition-colors hover:bg-gray-50"
+                        className="h-9 px-4 shrink-0 cursor-pointer rounded-full border border-[#DCE5E0] bg-white text-[13px] font-semibold text-[#1A202C] transition-colors hover:bg-gray-50"
                       >
                         Customer Info
                       </button>
                       <button
                         type="button"
                         onClick={() => onViewDetails(activePin)}
-                        className="h-9 flex-1 shrink-0 cursor-pointer rounded-[10px] border border-[#DCE5E0] bg-[#F5F8F7] text-[13px] font-semibold text-[#063C2C] transition-colors hover:bg-[#E7F0EB]"
+                        className="h-9 flex-1 shrink-0 cursor-pointer rounded-full border border-[#DCE5E0] bg-[#F5F8F7] text-[13px] font-semibold text-[#063C2C] transition-colors hover:bg-[#E7F0EB]"
                       >
                         View Details
                       </button>

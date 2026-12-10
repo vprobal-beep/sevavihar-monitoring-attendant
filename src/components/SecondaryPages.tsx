@@ -49,7 +49,7 @@ export const SecondaryPages: React.FC<SecondaryPagesProps> = ({
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-[#1A202C] hover:bg-gray-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-xs font-bold text-[#1A202C] hover:bg-gray-50 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Control Panel
@@ -240,7 +240,7 @@ export const SecondaryPages: React.FC<SecondaryPagesProps> = ({
                   <td className="py-3 px-4 text-center">
                     <a
                       href={`tel:${a.parentPhone}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EBF7F2] text-[#11895E] text-xs font-bold hover:bg-[#11895E] hover:text-white transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#EBF7F2] text-[#11895E] text-xs font-bold hover:bg-[#11895E] hover:text-white transition-colors"
                     >
                       <PhoneCall className="w-3.5 h-3.5" />
                       Call
@@ -349,7 +349,7 @@ export const SecondaryPages: React.FC<SecondaryPagesProps> = ({
                 setSavedBanner(true);
                 setTimeout(() => setSavedBanner(false), 2500);
               }}
-              className="px-5 py-2.5 rounded-lg bg-[#11895E] hover:bg-[#0d6b49] text-white text-sm font-bold cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-[#11895E] hover:bg-[#0d6b49] text-white text-sm font-bold cursor-pointer"
             >
               Save Settings
             </button>

@@ -264,7 +264,7 @@ export const AttendantActivityDashboard: React.FC<
             onClick={() => setPeriodMenuOpen((prev) => !prev)}
             aria-haspopup="listbox"
             aria-expanded={periodMenuOpen}
-            className="h-10 px-4 rounded-[10px] bg-white border border-[#E8E8E8] hover:border-[#CBD5E1] text-[13.5px] font-semibold text-[#1A202C] inline-flex items-center gap-2.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+            className="h-10 px-4 rounded-full bg-white border border-[#E8E8E8] hover:border-[#CBD5E1] text-[13.5px] font-semibold text-[#1A202C] inline-flex items-center gap-2.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
           >
             <span>{selectedPeriod}</span>
             <ChevronDown

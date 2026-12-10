@@ -273,7 +273,7 @@ export const Header: React.FC<HeaderProps> = ({
                       setProfileOpen(false);
                       onNavigate('/settings');
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-[#1A202C] cursor-pointer transition-colors whitespace-nowrap"
+                    className="flex-1 py-2 px-3 rounded-full border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-[#1A202C] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     Account Settings
                   </button>
@@ -283,7 +283,7 @@ export const Header: React.FC<HeaderProps> = ({
                       setProfileOpen(false);
                       setLogoutConfirmOpen(true);
                     }}
-                    className="flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl bg-[#FCF3F2] hover:bg-[#FEE2E2] text-xs font-bold text-[#B52217] cursor-pointer transition-colors whitespace-nowrap"
+                    className="flex items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-[#FCF3F2] hover:bg-[#FEE2E2] text-xs font-bold text-[#B52217] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Sign Out</span>
@@ -491,7 +491,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setLogoutConfirmOpen(false)}
-                className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-bold text-[#1A202C] hover:bg-gray-50 cursor-pointer"
+                className="px-4 py-2 rounded-full border border-gray-200 text-sm font-bold text-[#1A202C] hover:bg-gray-50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -502,7 +502,7 @@ export const Header: React.FC<HeaderProps> = ({
                   setLoggedOutToast(true);
                   setTimeout(() => setLoggedOutToast(false), 3000);
                 }}
-                className="px-4 py-2 rounded-lg bg-[#11895E] hover:bg-[#0d6b49] text-sm font-bold text-white cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[#11895E] hover:bg-[#0d6b49] text-sm font-bold text-white cursor-pointer"
               >
                 Logout
               </button>

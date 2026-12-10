@@ -679,7 +679,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               <button
                 type="button"
                 onClick={() => setFullscreenMapOpen(true)}
-                className="size-7 rounded-[6px] bg-white/95 hover:bg-white text-[#1A202C] hover:text-[#0D6E4B] shadow-sm border border-[#CBD5E1] flex items-center justify-center transition-all cursor-pointer"
+                className="size-7 rounded-full bg-white/95 hover:bg-white text-[#1A202C] hover:text-[#0D6E4B] shadow-sm border border-[#CBD5E1] flex items-center justify-center transition-all cursor-pointer"
                 title="Fullscreen Map"
                 aria-label="Toggle Fullscreen Map"
               >
@@ -688,7 +688,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
             </div>
 
             {/* Bottom-Right Zoom In/Out Controls */}
-            <div className="absolute bottom-2 right-2 flex flex-col rounded-[6px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden z-10">
+            <div className="absolute bottom-2 right-2 flex flex-col rounded-full bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden z-10">
               <button
                 type="button"
                 onClick={() => setInlineMapZoom((z) => Math.min(1.8, +(z + 0.2).toFixed(2)))}
@@ -852,7 +852,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={handleCall112}
-                    className="h-[44px] px-3.5 xl:px-4 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-[44px] px-3.5 xl:px-4 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <PhoneCall
                       className="w-4 h-4 shrink-0"
@@ -863,7 +863,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={onComplete}
-                    className="flex-1 h-[44px] px-3 xl:px-4 rounded-[10px] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0"
+                    className="flex-1 h-[44px] px-3 xl:px-4 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0"
                   >
                     <CheckCircle2
                       className="w-4 h-4 shrink-0"
@@ -976,7 +976,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               <button
                 type="button"
                 onClick={handleEndActiveCall}
-                className="mt-6 h-11 px-7 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="mt-6 h-11 px-7 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <PhoneOff className="w-4.5 h-4.5 shrink-0" aria-hidden="true" />
                 <span>End Call</span>
@@ -1065,7 +1065,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setLogModalOpen(true)}
-                      className={`mt-2.5 h-8 px-3 rounded-[8px] border bg-white text-[14px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`mt-2.5 h-8 px-3.5 rounded-full border bg-white text-[14px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                         phase === 'mobile-ended'
                           ? 'border-[#F7C5C5] hover:bg-[#FEF0F0] text-[#B91C1C]'
                           : 'border-[#DCE5E0] hover:bg-[#F5F8F7] text-[#064E3B]'
@@ -1081,7 +1081,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                       <button
                         type="button"
                         onClick={handleCall112}
-                        className="h-[44px] px-3.5 xl:px-4 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        className="h-[44px] px-3.5 xl:px-4 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <PhoneCall
                           className="w-4 h-4 shrink-0"
@@ -1092,7 +1092,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                       <button
                         type="button"
                         onClick={onComplete}
-                        className="flex-1 h-[44px] px-3 xl:px-4 rounded-[10px] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0"
+                        className="flex-1 h-[44px] px-3 xl:px-4 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0"
                       >
                         <CheckCircle2
                           className="w-4 h-4 shrink-0"
@@ -1105,7 +1105,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     <button
                       type="button"
                       onClick={onComplete}
-                      className="w-full h-[44px] px-5 rounded-[10px] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="w-full h-[44px] px-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <CheckCircle2
                         className="w-4.5 h-4.5 shrink-0"
@@ -1125,7 +1125,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setLogModalOpen(true)}
-                    className="w-full h-11 px-4 rounded-[10px] border border-[#DCE5E0] bg-white hover:bg-[#F5F8F7] text-[#064E3B] text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="w-full h-11 px-4 rounded-full border border-[#DCE5E0] bg-white hover:bg-[#F5F8F7] text-[#064E3B] text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <ClipboardPen
                       className="w-4.5 h-4.5 shrink-0"
@@ -1138,7 +1138,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                       <button
                         type="button"
                         onClick={handleCall112}
-                        className="h-11 px-3.5 xl:px-4 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        className="h-11 px-3.5 xl:px-4 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <PhoneCall
                           className="w-4 h-4 shrink-0"
@@ -1149,7 +1149,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                       <button
                         type="button"
                         onClick={onComplete}
-                        className="flex-1 h-11 px-3 xl:px-4 rounded-[10px] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0"
+                        className="flex-1 h-11 px-3 xl:px-4 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13.5px] xl:text-[14.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0"
                       >
                         <CheckCircle2
                           className="w-4 h-4 shrink-0"
@@ -1162,7 +1162,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     <button
                       type="button"
                       onClick={onComplete}
-                      className="w-full h-11 px-5 rounded-[10px] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="w-full h-11 px-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <CheckCircle2
                         className="w-4.5 h-4.5 shrink-0"
@@ -1324,7 +1324,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setFullscreenMapOpen(false)}
-                  className="h-9 px-3 rounded-[8px] border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[#1E293B] text-[13.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-9 px-4 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[#1E293B] text-[13.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Minimize2 className="w-4 h-4" />
                   <span>Exit Fullscreen</span>
@@ -1332,7 +1332,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setFullscreenMapOpen(false)}
-                  className="size-9 rounded-[8px] bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#475569] flex items-center justify-center transition-colors cursor-pointer"
+                  className="size-9 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#475569] flex items-center justify-center transition-colors cursor-pointer"
                   aria-label="Close modal"
                 >
                   <X className="w-5 h-5" />
@@ -1389,12 +1389,12 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setModalMapZoom(1.2)}
-                  className="h-8 px-2.5 rounded-[8px] bg-white/95 hover:bg-white text-[#1A202C] shadow-md border border-[#E2E8F0] text-[12px] font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="h-8 px-3.5 rounded-full bg-white/95 hover:bg-white text-[#1A202C] shadow-md border border-[#E2E8F0] text-[12px] font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Navigation className="w-3.5 h-3.5 text-[#0D6E4B]" />
                   <span>Center Device</span>
                 </button>
-                <div className="flex flex-col rounded-[8px] bg-white/95 shadow-md border border-[#E2E8F0] overflow-hidden">
+                <div className="flex flex-col rounded-full bg-white/95 shadow-md border border-[#E2E8F0] overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setModalMapZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}

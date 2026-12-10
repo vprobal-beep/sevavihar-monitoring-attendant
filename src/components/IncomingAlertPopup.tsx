@@ -202,14 +202,14 @@ export const IncomingAlertPopup: React.FC<IncomingAlertPopupProps> = ({
           <button
             type="button"
             onClick={onDecline}
-            className="h-[46px] rounded-[10px] border border-[#D8E0DC] bg-white text-[#DC2626] text-[17px] font-semibold hover:bg-[#FEF2F2] transition-colors cursor-pointer"
+            className="h-[46px] rounded-full border border-[#D8E0DC] bg-white text-[#DC2626] text-[17px] font-semibold hover:bg-[#FEF2F2] transition-colors cursor-pointer"
           >
             Decline
           </button>
           <button
             type="button"
             onClick={onAccept}
-            className="h-[46px] rounded-[10px] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[17px] font-semibold transition-colors cursor-pointer"
+            className="h-[46px] rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[17px] font-semibold transition-colors cursor-pointer"
           >
             Accept Alert
           </button>

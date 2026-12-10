@@ -51,7 +51,7 @@ export const AssignAttendantDrawer: React.FC<AssignAttendantDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-200/70 hover:text-gray-900 cursor-pointer"
+            className="p-1.5 rounded-full text-gray-500 hover:bg-gray-200/70 hover:text-gray-900 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -121,7 +121,7 @@ export const AssignAttendantDrawer: React.FC<AssignAttendantDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 h-11 rounded-xl border border-gray-300 bg-white text-sm font-bold text-[#1A202C] hover:bg-gray-100 cursor-pointer"
+            className="flex-1 h-11 rounded-full border border-gray-300 bg-white text-sm font-bold text-[#1A202C] hover:bg-gray-100 cursor-pointer"
           >
             Cancel
           </button>
@@ -133,7 +133,7 @@ export const AssignAttendantDrawer: React.FC<AssignAttendantDrawerProps> = ({
                 onAssign(alertItem.alertId, chosen);
               }
             }}
-            className="flex-1 h-11 rounded-xl bg-[#11895E] hover:bg-[#0d6b49] text-sm font-bold text-white cursor-pointer flex items-center justify-center gap-2"
+            className="flex-1 h-11 rounded-full bg-[#11895E] hover:bg-[#0d6b49] text-sm font-bold text-white cursor-pointer flex items-center justify-center gap-2"
           >
             <UserCheck className="w-4 h-4" />
             <span>Confirm Assign</span>
@@ -194,7 +194,7 @@ export const IncidentDetailModal: React.FC<IncidentDetailModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-200/70 hover:text-gray-900 cursor-pointer"
+            className="p-1.5 rounded-full text-gray-500 hover:bg-gray-200/70 hover:text-gray-900 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -298,7 +298,7 @@ export const IncidentDetailModal: React.FC<IncidentDetailModalProps> = ({
               />
               <button
                 type="submit"
-                className="px-4 h-10 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold cursor-pointer"
+                className="px-4 h-10 rounded-full bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold cursor-pointer"
               >
                 Add Note
               </button>
@@ -319,7 +319,7 @@ export const IncidentDetailModal: React.FC<IncidentDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => onEscalate(alertItem.alertId)}
-                className="px-4 h-10 rounded-xl border border-[#E07A28] bg-[#FFF2E7] text-[#803B11] hover:bg-[#FFE4CD] text-xs font-bold cursor-pointer"
+                className="px-4 h-10 rounded-full border border-[#E07A28] bg-[#FFF2E7] text-[#803B11] hover:bg-[#FFE4CD] text-xs font-bold cursor-pointer"
               >
                 Escalate
               </button>
@@ -328,7 +328,7 @@ export const IncidentDetailModal: React.FC<IncidentDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => onResolve(alertItem.alertId)}
-                className="px-4 h-10 rounded-xl bg-[#11895E] hover:bg-[#0d6b49] text-white text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                className="px-4 h-10 rounded-full bg-[#11895E] hover:bg-[#0d6b49] text-white text-xs font-bold cursor-pointer flex items-center gap-1.5"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Mark Resolved</span>

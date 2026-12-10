@@ -375,7 +375,7 @@ export const AttendantHeader: React.FC<AttendantHeaderProps> = ({
                       setProfileOpen(false);
                       setLogoutConfirmOpen(true);
                     }}
-                    className="w-full flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl bg-[#FCF3F2] hover:bg-[#FEE2E2] text-xs font-bold text-[#B52217] cursor-pointer transition-colors whitespace-nowrap"
+                    className="w-full flex items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-[#FCF3F2] hover:bg-[#FEE2E2] text-xs font-bold text-[#B52217] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Sign Out</span>
@@ -405,7 +405,7 @@ export const AttendantHeader: React.FC<AttendantHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setLogoutConfirmOpen(false)}
-                className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-bold text-[#1A202C] hover:bg-gray-50 cursor-pointer"
+                className="px-4 py-2 rounded-full border border-gray-200 text-sm font-bold text-[#1A202C] hover:bg-gray-50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -416,7 +416,7 @@ export const AttendantHeader: React.FC<AttendantHeaderProps> = ({
                   setLogoutNotice(true);
                   setTimeout(() => setLogoutNotice(false), 3000);
                 }}
-                className="px-4 py-2 rounded-lg bg-[#11895E] hover:bg-[#0d6b49] text-sm font-bold text-white cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[#11895E] hover:bg-[#0d6b49] text-sm font-bold text-white cursor-pointer"
               >
                 Logout
               </button>
