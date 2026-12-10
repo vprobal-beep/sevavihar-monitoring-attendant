@@ -54,13 +54,6 @@ type CallPhase =
   | 'emergency-connected'
   | 'emergency-ended';
 
-interface TimelineEvent {
-  id: string;
-  label: string;
-  timestamp: string;
-  tone: 'neutral' | 'active' | 'failed' | 'emergency';
-}
-
 interface SupervisorMessage {
   id: string;
   sender: 'supervisor' | 'attendant';
@@ -141,9 +134,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   const [fullscreenMapOpen, setFullscreenMapOpen] = useState(false);
   const [inlineMapZoom, setInlineMapZoom] = useState(1);
   const [modalMapZoom, setModalMapZoom] = useState(1.2);
-  const [messageBoxOpen, setMessageBoxOpen] = useState(false);
   const [messages, setMessages] = useState<SupervisorMessage[]>([]);
-  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [isChatHighlighted, setIsChatHighlighted] = useState(false);
   const [draftMessage, setDraftMessage] = useState('');
   const promptedPhasesRef = useRef<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -230,64 +222,6 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [fullscreenMapOpen]);
 
-  const [timeline, setTimeline] = useState<TimelineEvent[]>(() => [
-    {
-      id: 'ev-received',
-      label: 'Alert received',
-      timestamp: incident.receivedAtLabel,
-      tone: 'neutral',
-    },
-    {
-      id: 'ev-accepted',
-      label: 'Alert accepted',
-      timestamp: incident.acceptedAtLabel,
-      tone: 'active',
-    },
-    {
-      id: 'ev-calling-wearable',
-      label: 'Calling wearable',
-      timestamp: incident.acceptedAtLabel,
-      tone: 'active',
-    },
-  ]);
-
-  const [timelineFade, setTimelineFade] = useState({
-    top: false,
-    bottom: false,
-  });
-  const timelineScrollRef = useRef<HTMLDivElement | null>(null);
-  const prevTimelineLengthRef = useRef(timeline.length);
-
-  const updateTimelineFade = useCallback(() => {
-    const el = timelineScrollRef.current;
-    if (!el) return;
-    const { scrollTop, clientHeight, scrollHeight } = el;
-    setTimelineFade({
-      top: scrollTop > 4,
-      bottom: scrollTop + clientHeight < scrollHeight - 4,
-    });
-  }, []);
-
-  useEffect(() => {
-    const el = timelineScrollRef.current;
-    if (!el) return;
-
-    if (timeline.length > prevTimelineLengthRef.current) {
-      el.scrollTo({
-        top: el.scrollHeight,
-        behavior: 'smooth',
-      });
-    }
-    prevTimelineLengthRef.current = timeline.length;
-
-    const rafId = window.requestAnimationFrame(updateTimelineFade);
-    window.addEventListener('resize', updateTimelineFade);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', updateTimelineFade);
-    };
-  }, [timeline.length, updateTimelineFade]);
-
   const isConnectedPhase =
     phase === 'wearable-connected' ||
     phase === 'mobile-connected' ||
@@ -326,13 +260,6 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           ? `Mobile (${incident.parentPhone})`
           : 'Emergency Services (112)';
 
-      const timelineLabel =
-        endedPhase === 'wearable-ended'
-          ? `Wearable — Call ended (${formatMMSS(durationSec)})`
-          : endedPhase === 'mobile-ended'
-          ? `Mobile — Call ended (${formatMMSS(durationSec)})`
-          : `Emergency Services (112) — Call ended (${formatMMSS(durationSec)})`;
-
       const defaultSummary =
         endedPhase === 'emergency-ended'
           ? isEmergencyFlow
@@ -354,22 +281,6 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           savedAtLabel: nowLabel,
         };
       });
-      const eventId =
-        endedPhase === 'emergency-ended'
-          ? 'ev-112-call-ended'
-          : 'ev-call-ended';
-      setTimeline((prev) => {
-        if (prev.some((e) => e.id === eventId)) return prev;
-        return [
-          ...prev,
-          {
-            id: eventId,
-            label: timelineLabel,
-            timestamp: nowLabel,
-            tone: 'neutral',
-          },
-        ];
-      });
     },
     [incident, flowType, hasEditedCallLog]
   );
@@ -388,8 +299,6 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
     }
 
     const timer = window.setTimeout(() => {
-      const nowLabel = formatClock(new Date());
-
       // Instance 2: Person answers wearable after ANSWER_AFTER_SEC
       if (
         phase === 'wearable' &&
@@ -398,18 +307,6 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       ) {
         setPhase('wearable-connected');
         setCallElapsedSec(0);
-        setTimeline((prev) => {
-          if (prev.some((e) => e.id === 'ev-wearable-connected')) return prev;
-          return [
-            ...prev,
-            {
-              id: 'ev-wearable-connected',
-              label: 'Wearable — Call connected',
-              timestamp: nowLabel,
-              tone: 'active',
-            },
-          ];
-        });
         return;
       }
 
@@ -421,18 +318,6 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       ) {
         setPhase('mobile-connected');
         setCallElapsedSec(0);
-        setTimeline((prev) => {
-          if (prev.some((e) => e.id === 'ev-mobile-connected')) return prev;
-          return [
-            ...prev,
-            {
-              id: 'ev-mobile-connected',
-              label: 'Mobile — Call connected',
-              timestamp: nowLabel,
-              tone: 'active',
-            },
-          ];
-        });
         return;
       }
 
@@ -444,55 +329,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       if (phase === 'wearable') {
         setPhase('mobile');
         setSecondsLeft(CALL_DURATION_SEC);
-        setTimeline((prev) => {
-          const next = [...prev];
-          if (!next.some((e) => e.id === 'ev-wearable-not-connected')) {
-            next.push({
-              id: 'ev-wearable-not-connected',
-              label: 'Wearable — Not Connected',
-              timestamp: nowLabel,
-              tone: 'failed',
-            });
-          }
-          if (!next.some((e) => e.id === 'ev-calling-mobile')) {
-            next.push({
-              id: 'ev-calling-mobile',
-              label: 'Calling mobile',
-              timestamp: nowLabel,
-              tone: 'active',
-            });
-          }
-          return next;
-        });
       } else if (phase === 'mobile') {
         setPhase('mobile-unanswered');
-        setTimeline((prev) => {
-          const next = [...prev];
-          if (!next.some((e) => e.id === 'ev-mobile-not-connected')) {
-            next.push({
-              id: 'ev-mobile-not-connected',
-              label: 'Mobile — Not Connected',
-              timestamp: nowLabel,
-              tone: 'failed',
-            });
-          }
-          return next;
-        });
       } else if (phase === 'emergency-dialing') {
         setPhase('emergency-connected');
         setCallElapsedSec(0);
-        setTimeline((prev) => {
-          const next = [...prev];
-          if (!next.some((e) => e.id === 'ev-112-in-progress')) {
-            next.push({
-              id: 'ev-112-in-progress',
-              label: 'Emergency Services (112) — Call in progress',
-              timestamp: nowLabel,
-              tone: 'active',
-            });
-          }
-          return next;
-        });
       }
     }, 1000);
 
@@ -522,21 +363,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   };
 
   const handleCall112 = () => {
-    const nowLabel = formatClock(new Date());
     setPhase('emergency-dialing');
     setSecondsLeft(EMERGENCY_DIAL_DURATION_SEC);
-    setTimeline((prev) => {
-      if (prev.some((e) => e.id === 'ev-calling-112')) return prev;
-      return [
-        ...prev,
-        {
-          id: 'ev-calling-112',
-          label: 'Calling Emergency Services — 112',
-          timestamp: nowLabel,
-          tone: 'emergency',
-        },
-      ];
-    });
   };
 
   const handleSaveCallLog = (
@@ -546,24 +374,9 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
     setSavedCallLog({ ...entry, savedAtLabel });
     setHasEditedCallLog(true);
     setLogModalOpen(false);
-    setTimeline((prev) => {
-      const existingIdx = prev.findIndex((e) => e.id === 'ev-112-log-saved');
-      const updatedEvent: TimelineEvent = {
-        id: 'ev-112-log-saved',
-        label: 'Emergency coordination notes logged',
-        timestamp: savedAtLabel,
-        tone: 'active',
-      };
-      if (existingIdx >= 0) {
-        const next = [...prev];
-        next[existingIdx] = updatedEvent;
-        return next;
-      }
-      return [...prev, updatedEvent];
-    });
   };
 
-  // Automatically pop up the Supervisor Message Box with an enquiry 5 seconds after the Call 112 button appears
+  // Deliver Supervisor enquiry message with sound and green highlight 3 seconds after Call 112 button appears
   useEffect(() => {
     const hasCall112Button =
       phase === 'mobile-unanswered' || phase === 'mobile-ended';
@@ -590,21 +403,20 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           isEnquiry: true,
         },
       ]);
-      setMessageBoxOpen(true);
-      setUnreadMessages(0);
+      setIsChatHighlighted(true);
       playIncomingMessageSound();
-    }, 5_000);
+    }, 3_000);
 
     return () => window.clearTimeout(timer);
   }, [phase, incident, playIncomingMessageSound]);
 
   useEffect(() => {
-    if (!messageBoxOpen) return;
+    if (messages.length === 0) return;
     const rafId = window.requestAnimationFrame(() => {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [messageBoxOpen, messages.length]);
+  }, [messages.length]);
 
   const handleSendMessage = (overrideText?: string) => {
     const trimmed = (overrideText ?? draftMessage).trim();
@@ -981,7 +793,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 Wearable &amp; Mobile — Not Connected
               </p>
 
-              <div className="mt-4 w-full max-w-[340px] space-y-2.5">
+              <div className="mt-4 w-full max-w-[340px] space-y-5">
                 <div className="w-full rounded-[12px] border border-[#F7C5C5] bg-[#FEF2F2] p-3 text-left">
                   <div className="flex items-center gap-1.5 text-[14.5px] font-bold text-[#B91C1C]">
                     <AlertTriangle
@@ -997,7 +809,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 w-full">
+                <div className="flex items-center gap-2.5 w-full">
                   <button
                     type="button"
                     onClick={handleCall112}
@@ -1161,7 +973,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               </p>
 
               {savedCallLog ? (
-                <div className="mt-3 w-full max-w-[340px] space-y-2.5">
+                <div className="mt-3 w-full max-w-[340px] space-y-5">
                   <div
                     className={`w-full rounded-[12px] border p-3 text-left ${
                       phase === 'mobile-ended'
@@ -1226,7 +1038,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   </div>
 
                   {phase === 'mobile-ended' ? (
-                    <div className="flex items-center gap-2 w-full">
+                    <div className="flex items-center gap-2.5 w-full">
                       <button
                         type="button"
                         onClick={handleCall112}
@@ -1270,7 +1082,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="mt-5 w-full max-w-[340px] flex flex-col items-center justify-center gap-2.5">
+                <div className="mt-5 w-full max-w-[340px] flex flex-col items-center justify-center gap-4">
                   <button
                     type="button"
                     onClick={() => setLogModalOpen(true)}
@@ -1283,7 +1095,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     <span>Log Call Details</span>
                   </button>
                   {phase === 'mobile-ended' ? (
-                    <div className="flex items-center gap-2 w-full">
+                    <div className="flex items-center gap-2.5 w-full">
                       <button
                         type="button"
                         onClick={handleCall112}
@@ -1333,78 +1145,70 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           <div className="h-1" />
         </section>
 
-        {/* Right Card: Incident Timeline OR Supervisor Message Box (Same fixed height as Call Card) */}
-        {messageBoxOpen ? (
-          <section
-            aria-label="Supervisor Messages"
-            className="sv-chatbox-enter bg-white rounded-[12px] p-4 flex flex-col h-[510px] overflow-hidden border border-[#A7DFC0] ring-2 ring-[#11895E]/15 shadow-[0_20px_44px_-10px_rgba(17,137,94,0.24),0_10px_22px_-6px_rgba(15,23,42,0.14)] transition-shadow duration-300"
-          >
-            {/* Message Box Header */}
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F0F2F1] shrink-0">
-              <div className="min-w-0">
-                <h2 className="text-[15.5px] font-bold text-[#1A202C] leading-tight truncate">
-                  Vikram Deshmukh
-                </h2>
-                <p className="text-[12px] font-medium text-[#64748B] leading-tight mt-0.5 truncate">
-                  Supervisor
+        {/* Right Card: Permanent Supervisor Chat Box (Highlighted only when Call 112 supervisor message arrives) */}
+        <section
+          aria-label="Supervisor Messages"
+          className={`bg-white rounded-[12px] p-4 flex flex-col h-[510px] overflow-hidden border transition-all duration-300 ${
+            isChatHighlighted
+              ? 'border-[#A7DFC0] ring-2 ring-[#11895E]/20 shadow-[0_20px_44px_-10px_rgba(17,137,94,0.28),0_10px_22px_-6px_rgba(15,23,42,0.16)]'
+              : 'border-[#E8E8E8] shadow-2xs'
+          }`}
+        >
+          {/* Message Box Header */}
+          <div className="pb-3 border-b border-[#F0F2F1] shrink-0">
+            <h2 className="text-[15.5px] font-bold text-[#1A202C] leading-tight truncate">
+              Vikram Deshmukh
+            </h2>
+            <p className="text-[12px] font-medium text-[#64748B] leading-tight mt-0.5 truncate">
+              Supervisor
+            </p>
+          </div>
+
+          {/* Messages Thread */}
+          <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll py-3 pr-1 space-y-3 select-text">
+            {messages.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-3">
+                <span className="size-11 rounded-full bg-[#F1F5F9] text-[#64748B] flex items-center justify-center mb-2.5">
+                  <MessageSquare className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <p className="text-[13.5px] font-bold text-[#1A202C]">
+                  No messages yet
+                </p>
+                <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed">
+                  Messages from your supervisor regarding {incident.incidentCode}{' '}
+                  will appear here.
                 </p>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setMessageBoxOpen(false)}
-                aria-label="Close message box"
-                title="Close and view Incident timeline"
-                className="size-7.5 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#475569] hover:text-[#1A202C] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Messages Thread */}
-            <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll py-3 pr-1 space-y-3 select-text">
-              {messages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center px-3">
-                  <span className="size-11 rounded-full bg-[#F1F5F9] text-[#64748B] flex items-center justify-center mb-2.5">
-                    <MessageSquare className="w-5 h-5" aria-hidden="true" />
-                  </span>
-                  <p className="text-[13.5px] font-bold text-[#1A202C]">
-                    No supervisor messages yet
-                  </p>
-                  <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed">
-                    Enquiries from the Shift Supervisor regarding{' '}
-                    {incident.incidentCode} will appear here.
-                  </p>
-                </div>
-              ) : (
-                messages.map((msg) =>
-                  msg.sender === 'supervisor' ? (
-                    <div key={msg.id} className="sv-msg-enter flex flex-col items-start">
-                      <div className="w-full rounded-[12px] rounded-tl-[4px] border border-[#C6ECD9] bg-[#F4FBF7] px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#1A202C] shadow-2xs">
-                        {msg.text}
-                      </div>
-                      <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
-                        {msg.timestamp}
-                      </span>
+            ) : (
+              messages.map((msg) =>
+                msg.sender === 'supervisor' ? (
+                  <div key={msg.id} className="sv-msg-enter flex flex-col items-start">
+                    <div className="w-full rounded-[12px] rounded-tl-[4px] border border-[#C6ECD9] bg-[#F4FBF7] px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#1A202C] shadow-2xs">
+                      {msg.text}
                     </div>
-                  ) : (
-                    <div key={msg.id} className="sv-msg-enter flex flex-col items-end">
-                      <div className="max-w-[90%] rounded-[12px] rounded-tr-[4px] bg-[#064E3B] text-white px-3 py-2 text-[12.5px] leading-[1.45] shadow-2xs">
-                        {msg.text}
-                      </div>
-                      <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
-                        {msg.timestamp}
-                      </span>
+                    <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                      {msg.timestamp}
+                    </span>
+                  </div>
+                ) : (
+                  <div key={msg.id} className="sv-msg-enter flex flex-col items-end">
+                    <div className="max-w-[90%] rounded-[12px] rounded-tr-[4px] bg-[#064E3B] text-white px-3 py-2 text-[12.5px] leading-[1.45] shadow-2xs">
+                      {msg.text}
                     </div>
-                  )
+                    <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                      {msg.timestamp}
+                    </span>
+                  </div>
                 )
-              )}
-              <div ref={messagesEndRef} />
-            </div>
+              )
+            )}
+            <div ref={messagesEndRef} />
+          </div>
 
-            {/* Quick Replies + Composer */}
-            <div className="pt-2.5 border-t border-[#F0F2F1] shrink-0 space-y-2">
-              <div className="flex flex-wrap gap-1.5">
+          {/* Quick Replies (only shown once a supervisor message arrives) + Composer */}
+          <div className="pt-2.5 border-t border-[#F0F2F1] shrink-0 space-y-2">
+            {messages.some((m) => m.sender === 'supervisor') && (
+              <div className="sv-msg-enter flex flex-wrap gap-1.5">
                 {[
                   'Calling 112 now',
                   'Contacting family',
@@ -1420,140 +1224,35 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   </button>
                 ))}
               </div>
+            )}
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSendMessage();
-                }}
-                className="flex items-center gap-1.5"
-              >
-                <input
-                  type="text"
-                  value={draftMessage}
-                  onChange={(e) => setDraftMessage(e.target.value)}
-                  placeholder="Reply to supervisor..."
-                  aria-label="Reply to supervisor"
-                  className="flex-1 min-w-0 h-9 px-3.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] text-[12.5px] text-[#1A202C] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#11895E] focus:bg-white transition-colors"
-                />
-                <button
-                  type="submit"
-                  disabled={!draftMessage.trim()}
-                  aria-label="Send reply"
-                  className="size-9 rounded-full bg-[#064E3B] hover:bg-[#053E2F] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                >
-                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </form>
-            </div>
-          </section>
-        ) : (
-          <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-5 flex flex-col shadow-2xs h-[510px] overflow-hidden">
-            <h2 className="text-[16px] font-bold text-[#1A202C] leading-5 shrink-0">
-              Incident timeline
-            </h2>
-
-            <div className="relative flex-1 min-h-0 mt-3">
-              <div
-                ref={timelineScrollRef}
-                onScroll={updateTimelineFade}
-                className="h-full overflow-y-auto sv-timeline-scroll pr-2 pl-1.5 py-3"
-              >
-                <ol className="relative space-y-5">
-                  {timeline.map((event, idx) => {
-                    const isLast = idx === timeline.length - 1;
-                    const dotColor =
-                      event.tone === 'failed'
-                        ? 'bg-[#DC2626]'
-                        : event.tone === 'emergency'
-                        ? 'bg-[#B91C1C] ring-4 ring-[#FEE2E2]'
-                        : event.tone === 'active'
-                        ? 'bg-[#11895E]'
-                        : 'bg-[#64748B]';
-
-                    return (
-                      <li
-                        key={event.id}
-                        className="relative flex items-start gap-3"
-                      >
-                        {!isLast && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute left-[4.5px] top-3.5 bottom-[-22px] w-px bg-[#E2E8F0]"
-                          />
-                        )}
-                        <span
-                          className={`mt-1.5 size-[10px] rounded-full shrink-0 ${dotColor}`}
-                        />
-                        <div className="min-w-0">
-                          <p
-                            className={`text-[14px] font-semibold leading-5 ${
-                              event.tone === 'failed' ||
-                              event.tone === 'emergency'
-                                ? 'text-[#B91C1C]'
-                                : 'text-[#1A202C]'
-                            }`}
-                          >
-                            {event.label}
-                          </p>
-                          <p className="text-[12.5px] text-[#64748B] leading-4 mt-0.5 tabular-nums">
-                            {event.timestamp}
-                          </p>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-
-              <div
-                aria-hidden="true"
-                className={`pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-white via-white/85 to-transparent transition-opacity duration-200 ${
-                  timelineFade.top ? 'opacity-100' : 'opacity-0'
-                }`}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSendMessage();
+              }}
+              className="flex items-center gap-1.5"
+            >
+              <input
+                type="text"
+                value={draftMessage}
+                onChange={(e) => setDraftMessage(e.target.value)}
+                placeholder="Reply to supervisor..."
+                aria-label="Reply to supervisor"
+                className="flex-1 min-w-0 h-9 px-3.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] text-[12.5px] text-[#1A202C] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#11895E] focus:bg-white transition-colors"
               />
-              <div
-                aria-hidden="true"
-                className={`pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-white via-white/85 to-transparent transition-opacity duration-200 ${
-                  timelineFade.bottom ? 'opacity-100' : 'opacity-0'
-                }`}
-              />
-            </div>
-          </section>
-        )}
+              <button
+                type="submit"
+                disabled={!draftMessage.trim()}
+                aria-label="Send reply"
+                className="size-9 rounded-full bg-[#064E3B] hover:bg-[#053E2F] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </form>
+          </div>
+        </section>
       </div>
-
-      {/* Floating Message Icon */}
-      <button
-        type="button"
-        onClick={() => {
-          setMessageBoxOpen((prev) => {
-            const next = !prev;
-            if (next) {
-              setUnreadMessages(0);
-            }
-            return next;
-          });
-        }}
-        aria-label={
-          messageBoxOpen ? 'Close supervisor messages' : 'Open supervisor messages'
-        }
-        title={
-          messageBoxOpen ? 'Show Incident timeline' : 'Open Supervisor Messages'
-        }
-        className={`fixed bottom-5 right-5 z-40 size-13 rounded-full shadow-lg flex items-center justify-center transition-all cursor-pointer active:scale-95 border ${
-          messageBoxOpen
-            ? 'bg-white text-[#064E3B] border-[#C6ECD9] hover:bg-[#F4FBF7]'
-            : 'bg-[#064E3B] text-white border-[#053E2F] hover:bg-[#053E2F]'
-        }`}
-      >
-        <MessageSquare className="w-5.5 h-5.5 stroke-[2]" aria-hidden="true" />
-        {!messageBoxOpen && unreadMessages > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-[#DC2626] border-2 border-white text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
-            {unreadMessages}
-          </span>
-        )}
-      </button>
 
       {/* Prefilled Emergency Call Log Modal */}
       <LogEmergencyCallModal
