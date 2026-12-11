@@ -99,7 +99,7 @@ export const AttendantHeader: React.FC<AttendantHeaderProps> = ({
               <span className="text-[#11895E]">Vihar</span>
             </span>
             <span className="text-[12px] sm:text-[14px] lg:text-[15px] font-semibold leading-[18px] lg:leading-[22px] text-[#64748B] whitespace-nowrap mt-0.5">
-              Monitoring Attendant
+              Remote Monitoring for Elders
             </span>
           </div>
         </div>

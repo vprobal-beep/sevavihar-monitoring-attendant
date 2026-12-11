@@ -232,7 +232,7 @@ export const AttendantActivityDashboard: React.FC<
       value: String(metrics.slaBreaches),
       trend: metrics.slaBreachesTrend,
       icon: AlertTriangle,
-      imageSrc: '/dashborad/active-alert-icon.png',
+      imageSrc: undefined as string | undefined,
     },
     {
       title: 'Emergency Calls',
