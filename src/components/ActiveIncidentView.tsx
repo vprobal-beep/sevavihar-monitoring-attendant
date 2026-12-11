@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ClipboardPen,
   MapPin,
@@ -43,7 +44,9 @@ export interface ActiveIncidentDetails extends IncomingAlertData {
 }
 
 type CallPhase =
+  | 'idle'
   | 'wearable'
+  | 'wearable-unanswered'
   | 'wearable-connected'
   | 'wearable-ended'
   | 'mobile'
@@ -123,7 +126,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       : CALL_DURATION_SEC;
 
   const [slaSecondsLeft, setSlaSecondsLeft] = useState(TOTAL_SLA_SEC - 8);
-  const [phase, setPhase] = useState<CallPhase>('wearable');
+  const [phase, setPhase] = useState<CallPhase>('idle');
   const [secondsLeft, setSecondsLeft] = useState(initialWearableSec);
   const [callElapsedSec, setCallElapsedSec] = useState(0);
   const [callEndedAt, setCallEndedAt] = useState<Date | null>(null);
@@ -285,9 +288,16 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
     [incident, flowType, hasEditedCallLog]
   );
 
-  // Automatic calling sequence driven by active flowType
+  // Manual calling countdown & connection handler (no auto-calling or auto-fallback)
   useEffect(() => {
-    if (isEndedPhase || phase === 'mobile-unanswered') return;
+    if (
+      isEndedPhase ||
+      phase === 'idle' ||
+      phase === 'wearable-unanswered' ||
+      phase === 'mobile-unanswered'
+    ) {
+      return;
+    }
 
     if (isConnectedPhase) {
       const timer = window.setInterval(() => {
@@ -327,8 +337,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       }
 
       if (phase === 'wearable') {
-        setPhase('mobile');
-        setSecondsLeft(CALL_DURATION_SEC);
+        setPhase('wearable-unanswered');
       } else if (phase === 'mobile') {
         setPhase('mobile-unanswered');
       } else if (phase === 'emergency-dialing') {
@@ -351,6 +360,25 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       endActiveCall(targetEnded, EMERGENCY_MAX_DURATION_SEC);
     }
   }, [phase, isConnectedPhase, callElapsedSec, endActiveCall]);
+
+  const handleCallWearable = () => {
+    setPhase('wearable');
+    setSecondsLeft(initialWearableSec);
+  };
+
+  const handleCallMobile = () => {
+    setPhase('mobile');
+    setSecondsLeft(CALL_DURATION_SEC);
+  };
+
+  const handleCancelDialing = () => {
+    if (phase === 'mobile') {
+      setPhase('wearable-unanswered');
+    } else {
+      setPhase('idle');
+    }
+    setSecondsLeft(CALL_DURATION_SEC);
+  };
 
   const handleEndActiveCall = () => {
     const targetEnded =
@@ -448,6 +476,47 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   );
   const isOffline = incident.deviceStatus === 'Offline';
 
+  type StepStatus =
+    | 'upcoming'
+    | 'current'
+    | 'current-emergency'
+    | 'answered'
+    | 'missed';
+
+  const wearableStepStatus: StepStatus =
+    phase === 'idle' || phase === 'wearable'
+      ? 'current'
+      : phase === 'wearable-connected' || phase === 'wearable-ended'
+      ? 'answered'
+      : 'missed';
+
+  const mobileStepStatus: StepStatus =
+    phase === 'idle' ||
+    phase === 'wearable' ||
+    phase === 'wearable-connected' ||
+    phase === 'wearable-ended'
+      ? 'upcoming'
+      : phase === 'wearable-unanswered' || phase === 'mobile'
+      ? 'current'
+      : phase === 'mobile-connected' || phase === 'mobile-ended'
+      ? 'answered'
+      : 'missed';
+
+  const emergencyStepStatus: StepStatus =
+    phase === 'mobile-unanswered' ||
+    phase === 'mobile-ended' ||
+    phase === 'emergency-dialing'
+      ? 'current-emergency'
+      : phase === 'emergency-connected' || phase === 'emergency-ended'
+      ? 'answered'
+      : 'upcoming';
+
+  const sequenceSteps: { id: string; label: string; status: StepStatus }[] = [
+    { id: 'wearable', label: 'Wearable', status: wearableStepStatus },
+    { id: 'mobile', label: 'Mobile', status: mobileStepStatus },
+    { id: '112', label: 'Call 112', status: emergencyStepStatus },
+  ];
+
   return (
     <div className="w-full px-4 sm:px-6 lg:px-6 xl:px-7 py-4 sm:py-5 flex flex-col gap-4 select-none">
       {/* Top Alert Banner */}
@@ -476,9 +545,9 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         </div>
       </section>
 
-      {/* 4-Column Active Incident Workspace: Equal-width Patient Details | Map Card | Call Card + Compact Incident Timeline */}
+      {/* 4-Column Active Incident Workspace: Patient Details | Map Card | Call Card | Supervisor Chat */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_245px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_265px] gap-3.5 xl:gap-4 items-stretch">
-        {/* Column 1: Patient Details Card (Same fixed height as Call Card, compact gap) */}
+        {/* Column 1: Patient Details Card */}
         <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-4 shadow-2xs flex flex-col justify-start h-[510px] overflow-hidden">
           <div>
             {/* Identity Header */}
@@ -602,7 +671,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           </div>
         </section>
 
-        {/* Column 2: Live Location Map Card (Same fixed height as Call Card) */}
+        {/* Column 2: Live Location Map Card */}
         <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-4 shadow-2xs flex flex-col justify-between h-[510px] overflow-hidden">
           <div className="flex items-center justify-between gap-2 pb-0.5">
             <h3 className="text-[15px] font-bold text-[#1A202C] flex items-center gap-1.5 min-w-0">
@@ -698,111 +767,278 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           </div>
         </section>
 
-        {/* Column 3: Emergency Communication Call Card (Always fixed height) */}
-        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-4 xl:p-5 flex flex-col items-center justify-center text-center shadow-2xs h-[510px] overflow-hidden">
+        {/* Column 3: Emergency Communication Call Card */}
+        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-4 xl:p-5 flex flex-col items-center justify-between text-center shadow-2xs h-[510px] overflow-hidden">
+          {/* Top 3-Step Call Sequence Progress Bar */}
+          <div
+            aria-label="Call escalation sequence"
+            className="w-full pb-2 shrink-0"
+          >
+            <div className="flex items-start justify-between w-full max-w-[320px] mx-auto">
+              {sequenceSteps.map((step, idx) => {
+                const isLast = idx === sequenceSteps.length - 1;
+                const connectorFilled =
+                  idx === 0
+                    ? mobileStepStatus !== 'upcoming'
+                    : emergencyStepStatus !== 'upcoming';
 
-          {phase === 'wearable' && (
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-6">
-              <div className="size-28 rounded-full bg-[#E6F4EA]/60 flex items-center justify-center">
-                <div className="size-20 rounded-full bg-[#E2F4F1] border border-[#C6ECD9] flex items-center justify-center text-[#064E3B] sv-standby-ring">
-                  <Watch className="w-9 h-9 stroke-[1.75]" aria-hidden="true" />
+                return (
+                  <React.Fragment key={step.id}>
+                    <div className="flex flex-col items-center shrink-0 min-w-[60px]">
+                      <div
+                        className={`size-7 rounded-full flex items-center justify-center text-[12px] font-bold transition-all duration-200 ${
+                          step.status === 'answered'
+                            ? 'bg-[#11895E] text-white'
+                            : step.status === 'missed'
+                            ? 'bg-[#FFF8EC] border border-[#F2D9AC] text-[#B75000]'
+                            : step.status === 'current-emergency'
+                            ? 'bg-[#DC2626] text-white ring-4 ring-[#DC2626]/15'
+                            : step.status === 'current'
+                            ? 'bg-[#064E3B] text-white ring-4 ring-[#064E3B]/15'
+                            : 'bg-[#F1F5F9] border border-[#E2E8F0] text-[#94A3B8]'
+                        }`}
+                      >
+                        {step.status === 'answered' ? (
+                          <Check
+                            className="w-3.5 h-3.5 stroke-[2.75]"
+                            aria-hidden="true"
+                          />
+                        ) : step.status === 'missed' ? (
+                          <X
+                            className="w-3.5 h-3.5 stroke-[2.5]"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <span>{idx + 1}</span>
+                        )}
+                      </div>
+                      <span
+                        className={`mt-1 text-[11.5px] leading-tight whitespace-nowrap ${
+                          step.status === 'current-emergency'
+                            ? 'font-bold text-[#B91C1C]'
+                            : step.status === 'current'
+                            ? 'font-bold text-[#064E3B]'
+                            : step.status === 'answered'
+                            ? 'font-semibold text-[#11895E]'
+                            : step.status === 'missed'
+                            ? 'font-semibold text-[#B75000]'
+                            : 'font-medium text-[#94A3B8]'
+                        }`}
+                      >
+                        {step.label}
+                      </span>
+                    </div>
+
+                    {!isLast && (
+                      <div className="flex-1 h-[2px] rounded-full bg-[#EDF2F7] mt-[13px] mx-1 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full bg-[#94A3B8] transition-all duration-300 ${
+                            connectorFilled ? 'w-full' : 'w-0'
+                          }`}
+                        />
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </div>
+
+          {phase === 'idle' && (
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-3">
+              <div className="size-20 rounded-full bg-[#E6F4EA]/70 flex items-center justify-center shrink-0">
+                <div className="size-[62px] rounded-full bg-[#E2F4F1] border border-[#C6ECD9] flex items-center justify-center text-[#064E3B]">
+                  <Watch className="w-7 h-7 stroke-[1.75]" aria-hidden="true" />
                 </div>
               </div>
 
-              <h3 className="mt-6 text-[25px] sm:text-[27px] font-bold text-[#1A202C] leading-7">
+              <h3 className="mt-4 text-[22px] sm:text-[23px] font-bold text-[#1A202C] leading-snug">
+                Step 1: Call Wearable
+              </h3>
+
+              <p className="mt-1.5 text-[14.5px] font-medium text-[#64748B] leading-snug max-w-[280px]">
+                Contact {incident.parentName} on their wearable device first.
+              </p>
+
+              <div className="mt-4 w-full max-w-[290px] rounded-[10px] border border-[#EDF2F7] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] text-[#64748B] flex items-center justify-between gap-2">
+                <span>Wearable ID</span>
+                <span className="font-bold text-[#1A202C] tabular-nums">
+                  {incident.deviceId}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCallWearable}
+                className="mt-5 w-full max-w-[290px] h-12 px-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs"
+              >
+                <Watch className="w-4.5 h-4.5 shrink-0" aria-hidden="true" />
+                <span>Call Wearable</span>
+              </button>
+            </div>
+          )}
+
+          {phase === 'wearable' && (
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-2">
+              <div className="size-20 rounded-full bg-[#E6F4EA]/60 flex items-center justify-center shrink-0">
+                <div className="size-[62px] rounded-full bg-[#E2F4F1] border border-[#C6ECD9] flex items-center justify-center text-[#064E3B] sv-standby-ring">
+                  <Watch className="w-7 h-7 stroke-[1.75]" aria-hidden="true" />
+                </div>
+              </div>
+
+              <h3 className="mt-4 text-[22px] sm:text-[24px] font-bold text-[#1A202C] leading-7">
                 Calling wearable...
               </h3>
 
-              <p className="mt-1.5 text-[16.5px] font-medium text-[#64748B] leading-5">
-                Waiting for the person to answer
+              <p className="mt-1 text-[15px] font-medium text-[#64748B] leading-5">
+                Dialing device {incident.deviceId}
               </p>
 
-              <div className="mt-4 text-[42px] sm:text-[46px] font-bold text-[#064E3B] leading-none tracking-tight tabular-nums">
+              <div className="mt-3.5 text-[40px] sm:text-[42px] font-bold text-[#064E3B] leading-none tracking-tight tabular-nums">
                 {formatMMSS(secondsLeft)}
               </div>
 
-              <div className="mt-3.5 w-[240px] max-w-full h-[6px] rounded-full bg-[#DCE6E1] overflow-hidden">
+              <div className="mt-3 w-[240px] max-w-full h-[6px] rounded-full bg-[#DCE6E1] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#064E3B] transition-all duration-1000 ease-linear"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
 
-              <p className="mt-4 text-[15.5px] text-[#64748B] leading-[1.45] max-w-[280px]">
-                Calling mobile automatically if unanswered.
+              <p className="mt-3 text-[14px] text-[#64748B] leading-[1.45] max-w-[280px]">
+                Waiting for the person to answer.
               </p>
+
+              <button
+                type="button"
+                onClick={handleCancelDialing}
+                className="mt-4 h-10 px-6 rounded-full border border-[#F2C3C3] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <PhoneOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Cancel Call</span>
+              </button>
+            </div>
+          )}
+
+          {phase === 'wearable-unanswered' && (
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-3">
+              <div className="size-20 rounded-full bg-[#E6F4EA]/70 flex items-center justify-center shrink-0">
+                <div className="size-[62px] rounded-full bg-[#E2F4F1] border border-[#C6ECD9] flex items-center justify-center text-[#064E3B]">
+                  <Smartphone
+                    className="w-7 h-7 stroke-[1.75]"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              <h3 className="mt-4 text-[22px] sm:text-[23px] font-bold text-[#1A202C] leading-snug">
+                Step 2: Call Mobile
+              </h3>
+
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-1 text-[14.5px] font-semibold text-[#B75000] leading-5"
+              >
+                Wearable ({incident.deviceId}) did not answer
+              </p>
+
+              <div className="mt-4 w-full max-w-[290px] rounded-[10px] border border-[#EDF2F7] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] text-[#64748B] flex items-center justify-between gap-2">
+                <span>Registered Mobile</span>
+                <span className="font-bold text-[#1A202C] tabular-nums">
+                  {incident.parentPhone}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCallMobile}
+                className="mt-5 w-full max-w-[290px] h-12 px-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs"
+              >
+                <Smartphone className="w-4.5 h-4.5 shrink-0" aria-hidden="true" />
+                <span>Call Mobile</span>
+              </button>
             </div>
           )}
 
           {phase === 'mobile' && (
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-6">
-              <div className="size-28 rounded-full bg-[#E6F4EA]/60 flex items-center justify-center">
-                <div className="size-20 rounded-full bg-[#E2F4F1] border border-[#C6ECD9] flex items-center justify-center text-[#064E3B] sv-standby-ring">
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-2">
+              <div className="size-20 rounded-full bg-[#E6F4EA]/60 flex items-center justify-center shrink-0">
+                <div className="size-[62px] rounded-full bg-[#E2F4F1] border border-[#C6ECD9] flex items-center justify-center text-[#064E3B] sv-standby-ring">
                   <Smartphone
-                    className="w-9 h-9 stroke-[1.75]"
+                    className="w-7 h-7 stroke-[1.75]"
                     aria-hidden="true"
                   />
                 </div>
               </div>
 
-              <h3 className="mt-6 text-[25px] sm:text-[27px] font-bold text-[#1A202C] leading-7">
+              <h3 className="mt-4 text-[22px] sm:text-[24px] font-bold text-[#1A202C] leading-7">
                 Calling mobile...
               </h3>
 
-              <p className="mt-1.5 text-[16.5px] font-medium text-[#64748B] leading-5 tabular-nums">
+              <p className="mt-1 text-[15px] font-medium text-[#64748B] leading-5 tabular-nums">
                 Dialing {incident.parentPhone}
               </p>
 
-              <div className="mt-4 text-[42px] sm:text-[46px] font-bold text-[#064E3B] leading-none tracking-tight tabular-nums">
+              <div className="mt-3.5 text-[40px] sm:text-[42px] font-bold text-[#064E3B] leading-none tracking-tight tabular-nums">
                 {formatMMSS(secondsLeft)}
               </div>
 
-              <div className="mt-3.5 w-[240px] max-w-full h-[6px] rounded-full bg-[#DCE6E1] overflow-hidden">
+              <div className="mt-3 w-[240px] max-w-full h-[6px] rounded-full bg-[#DCE6E1] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#064E3B] transition-all duration-1000 ease-linear"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
 
-              <p className="mt-4 text-[15.5px] text-[#64748B] leading-[1.45] max-w-[280px]">
-                Manual 112 escalation available if unanswered.
+              <p className="mt-3 text-[14px] text-[#64748B] leading-[1.45] max-w-[280px]">
+                Waiting for the person to answer.
               </p>
+
+              <button
+                type="button"
+                onClick={handleCancelDialing}
+                className="mt-4 h-10 px-6 rounded-full border border-[#F2C3C3] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <PhoneOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Cancel Call</span>
+              </button>
             </div>
           )}
 
           {phase === 'mobile-unanswered' && (
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-2">
-              <div className="size-20 rounded-full bg-[#FEF0F0] flex items-center justify-center shrink-0">
-                <div className="size-[60px] rounded-full bg-white border border-[#F7C5C5] flex items-center justify-center text-[#B91C1C]">
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-1">
+              <div className="size-16 rounded-full bg-[#FEF0F0] flex items-center justify-center shrink-0">
+                <div className="size-12 rounded-full bg-white border border-[#F7C5C5] flex items-center justify-center text-[#B91C1C]">
                   <PhoneOff
-                    className="w-6 h-6 stroke-[1.75]"
+                    className="w-5.5 h-5.5 stroke-[1.75]"
                     aria-hidden="true"
                   />
                 </div>
               </div>
 
-              <h3 className="mt-3.5 text-[22px] sm:text-[23px] font-bold text-[#1A202C] leading-snug">
+              <h3 className="mt-3 text-[21px] sm:text-[22px] font-bold text-[#1A202C] leading-snug">
                 No Answer Received
               </h3>
 
               <p
                 role="status"
                 aria-live="polite"
-                className="mt-1 text-[15.5px] font-semibold text-[#B91C1C] leading-5"
+                className="mt-0.5 text-[14.5px] font-semibold text-[#B91C1C] leading-5"
               >
                 Wearable &amp; Mobile — Not Connected
               </p>
 
-              <div className="mt-4 w-full max-w-[340px] space-y-5">
+              <div className="mt-3.5 w-full max-w-[340px] space-y-5">
                 <div className="w-full rounded-[12px] border border-[#F7C5C5] bg-[#FEF2F2] p-3 text-left">
-                  <div className="flex items-center gap-1.5 text-[14.5px] font-bold text-[#B91C1C]">
+                  <div className="flex items-center gap-1.5 text-[14px] font-bold text-[#B91C1C]">
                     <AlertTriangle
                       className="w-4 h-4 shrink-0"
                       aria-hidden="true"
                     />
                     <span>Emergency escalation required</span>
                   </div>
-                  <p className="mt-1.5 text-[14px] text-[#7F1D1D] leading-[1.45]">
+                  <p className="mt-1.5 text-[13.5px] text-[#7F1D1D] leading-[1.45]">
                     Neither wearable ({incident.deviceId}) nor mobile (
                     {incident.parentPhone}) answered. Call 112 to dispatch
                     assistance.
@@ -838,55 +1074,55 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           )}
 
           {phase === 'emergency-dialing' && (
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-6">
-              <div className="size-28 rounded-full bg-[#FEF0F0] flex items-center justify-center">
-                <div className="size-20 rounded-full bg-[#FEE2E2] border border-[#F7C5C5] flex items-center justify-center text-[#B91C1C] sv-pin-pulse">
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-3">
+              <div className="size-24 rounded-full bg-[#FEF0F0] flex items-center justify-center">
+                <div className="size-[72px] rounded-full bg-[#FEE2E2] border border-[#F7C5C5] flex items-center justify-center text-[#B91C1C] sv-pin-pulse">
                   <PhoneOutgoing
-                    className="w-9 h-9 stroke-[1.8]"
+                    className="w-8 h-8 stroke-[1.8]"
                     aria-hidden="true"
                   />
                 </div>
               </div>
 
-              <h3 className="mt-6 text-[24px] sm:text-[26px] font-bold text-[#B91C1C] leading-7">
+              <h3 className="mt-5 text-[22px] sm:text-[24px] font-bold text-[#B91C1C] leading-7">
                 Calling Emergency Services — 112
               </h3>
 
               <p
                 role="status"
                 aria-live="polite"
-                className="mt-2 text-[16.5px] font-semibold text-[#1A202C] leading-5"
+                className="mt-2 text-[15.5px] font-semibold text-[#1A202C] leading-5"
               >
                 Connecting to emergency dispatch...
               </p>
 
-              <p className="mt-1 text-[15.5px] text-[#64748B] leading-5">
+              <p className="mt-1 text-[14.5px] text-[#64748B] leading-5">
                 Escalating SOS dispatch for {incident.lastLocation}
               </p>
             </div>
           )}
 
           {isConnectedPhase && (
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-3">
-              <div className="size-28 rounded-full bg-[#E6F4EA]/70 flex items-center justify-center">
-                <div className="size-20 rounded-full bg-[#E2F4F1] border border-[#C6ECD9] flex items-center justify-center text-[#064E3B] sv-standby-ring">
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-2">
+              <div className="size-20 rounded-full bg-[#E6F4EA]/70 flex items-center justify-center shrink-0">
+                <div className="size-[62px] rounded-full bg-[#E2F4F1] border border-[#C6ECD9] flex items-center justify-center text-[#064E3B] sv-standby-ring">
                   {phase === 'wearable-connected' ? (
-                    <Watch className="w-9 h-9 stroke-[1.8]" aria-hidden="true" />
+                    <Watch className="w-7 h-7 stroke-[1.8]" aria-hidden="true" />
                   ) : phase === 'mobile-connected' ? (
                     <Smartphone
-                      className="w-9 h-9 stroke-[1.8]"
+                      className="w-7 h-7 stroke-[1.8]"
                       aria-hidden="true"
                     />
                   ) : (
                     <PhoneCall
-                      className="w-9 h-9 stroke-[1.8]"
+                      className="w-7 h-7 stroke-[1.8]"
                       aria-hidden="true"
                     />
                   )}
                 </div>
               </div>
 
-              <h3 className="mt-6 text-[24px] sm:text-[26px] font-bold text-[#1A202C] leading-7">
+              <h3 className="mt-4 text-[21px] sm:text-[23px] font-bold text-[#1A202C] leading-7">
                 {phase === 'wearable-connected'
                   ? `Wearable — ${incident.deviceId}`
                   : phase === 'mobile-connected'
@@ -897,20 +1133,20 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               <p
                 role="status"
                 aria-live="polite"
-                className="mt-1.5 inline-flex items-center gap-2 text-[16.5px] font-semibold text-[#0D6E4B] leading-5"
+                className="mt-1 inline-flex items-center gap-2 text-[15.5px] font-semibold text-[#0D6E4B] leading-5"
               >
                 <span className="size-2 rounded-full bg-[#11895E]" />
                 <span>Call in progress</span>
               </p>
 
-              <div className="mt-4 text-[42px] sm:text-[46px] font-bold text-[#064E3B] leading-none tracking-tight tabular-nums">
+              <div className="mt-3.5 text-[40px] sm:text-[42px] font-bold text-[#064E3B] leading-none tracking-tight tabular-nums">
                 {formatMMSS(callElapsedSec)}
               </div>
 
               {/* Subtle active call audio waveform indicator */}
               <div
                 aria-hidden="true"
-                className="mt-4 flex items-center justify-center gap-1.5 h-6"
+                className="mt-3 flex items-center justify-center gap-1.5 h-6"
               >
                 <span
                   className="w-1 h-4 rounded-full bg-[#11895E] sv-voice-bar"
@@ -937,7 +1173,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               <button
                 type="button"
                 onClick={handleEndActiveCall}
-                className="mt-6 h-11 px-7 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="mt-5 h-11 px-7 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[15.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <PhoneOff className="w-4.5 h-4.5 shrink-0" aria-hidden="true" />
                 <span>End Call</span>
@@ -947,16 +1183,16 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
 
           {isEndedPhase && (
             <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-1 overflow-hidden">
-              <div className="size-20 rounded-full bg-[#F1F5F9] flex items-center justify-center shrink-0">
-                <div className="size-[60px] rounded-full bg-white border border-[#E2E8F0] flex items-center justify-center text-[#475569]">
+              <div className="size-16 rounded-full bg-[#F1F5F9] flex items-center justify-center shrink-0">
+                <div className="size-12 rounded-full bg-white border border-[#E2E8F0] flex items-center justify-center text-[#475569]">
                   <Phone
-                    className="w-6 h-6 stroke-[1.75]"
+                    className="w-5.5 h-5.5 stroke-[1.75]"
                     aria-hidden="true"
                   />
                 </div>
               </div>
 
-              <h3 className="mt-3 text-[22px] sm:text-[23px] font-bold text-[#1A202C] leading-snug">
+              <h3 className="mt-2.5 text-[21px] sm:text-[22px] font-bold text-[#1A202C] leading-snug">
                 {phase === 'wearable-ended'
                   ? 'Wearable Call Completed'
                   : phase === 'mobile-ended'

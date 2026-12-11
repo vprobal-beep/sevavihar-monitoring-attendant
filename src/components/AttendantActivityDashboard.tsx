@@ -207,6 +207,7 @@ export const AttendantActivityDashboard: React.FC<
 
   const kpiCards = [
     {
+      id: 'avg-response',
       title: 'Avg. Response Time',
       value: metrics.avgResponseTime,
       trend: metrics.avgResponseTrend,
@@ -214,6 +215,7 @@ export const AttendantActivityDashboard: React.FC<
       imageSrc: undefined as string | undefined,
     },
     {
+      id: 'avg-handling',
       title: 'Avg. Handling Time',
       value: metrics.avgHandlingTime,
       trend: metrics.avgHandlingTrend,
@@ -221,6 +223,7 @@ export const AttendantActivityDashboard: React.FC<
       imageSrc: undefined as string | undefined,
     },
     {
+      id: 'sla-compliance',
       title: 'SLA Compliance',
       value: metrics.slaCompliance,
       trend: metrics.slaComplianceTrend,
@@ -228,6 +231,7 @@ export const AttendantActivityDashboard: React.FC<
       imageSrc: undefined as string | undefined,
     },
     {
+      id: 'sla-breaches',
       title: 'SLA Breaches',
       value: String(metrics.slaBreaches),
       trend: metrics.slaBreachesTrend,
@@ -235,6 +239,7 @@ export const AttendantActivityDashboard: React.FC<
       imageSrc: undefined as string | undefined,
     },
     {
+      id: 'emergency-calls',
       title: 'Emergency Calls',
       value: String(metrics.emergencyCalls),
       trend: metrics.emergencyCallsTrend,
@@ -242,6 +247,7 @@ export const AttendantActivityDashboard: React.FC<
       imageSrc: undefined as string | undefined,
     },
     {
+      id: 'alerts-declined',
       title: 'Alerts Declined',
       value: String(metrics.alertsDeclined),
       trend: metrics.alertsDeclinedTrend,
@@ -318,11 +324,10 @@ export const AttendantActivityDashboard: React.FC<
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-[10px] xl:gap-[12px] w-full h-auto select-none">
         {kpiCards.map((card) => {
           const IconComponent = card.icon;
-
           return (
             <div
-              key={card.title}
-              className="bg-white border border-[#E8E8E8] rounded-[10px] p-[14px] flex items-center shadow-2xs hover:shadow-xs transition-all w-full h-full select-none"
+              key={card.id}
+              className="bg-white border border-[#E8E8E8] rounded-[10px] p-[14px] shadow-2xs hover:shadow-xs transition-shadow flex items-center w-full h-full select-none"
             >
               <div className="flex flex-row items-start gap-[10px] w-full min-w-0">
                 {card.imageSrc ? (
@@ -352,165 +357,165 @@ export const AttendantActivityDashboard: React.FC<
         })}
       </div>
 
-      {/* Bottom 2-Column Row: Incident Breakdown Chart + Wide Standby Card */}
+      {/* Bottom 2-Column Row: Incident Breakdown Chart & Wide Standby Card */}
       <div className="grid grid-cols-1 lg:grid-cols-[450px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)] gap-4 items-stretch">
-        {/* Left Card: Total Incidents Donut (Top, Larger) & Side-by-Side Legends (Bottom) */}
-        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-5 sm:p-6 flex flex-col items-center justify-center gap-7 shadow-2xs h-[510px] overflow-hidden">
+        {/* Left Card: Donut Chart & Incident Breakdown */}
+        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-5 sm:p-6 shadow-2xs flex flex-col items-center justify-center gap-7 h-[510px] overflow-hidden">
           {/* Larger Donut Chart on Top */}
           <div className="relative w-[225px] h-[225px] sm:w-[250px] sm:h-[250px] xl:w-[270px] xl:h-[270px] shrink-0 flex items-center justify-center">
-            <svg
-              viewBox="0 0 180 180"
-              className="w-full h-full -rotate-90"
-              role="img"
-              aria-label={`Total incidents ${totalIncidents}`}
-            >
-              <circle
-                cx="90"
-                cy="90"
-                r={radius}
-                fill="none"
-                stroke="#F1F5F9"
-                strokeWidth={strokeWidth}
-              />
-              {donutSegments.map((seg) => {
-                const isDimmed = hoveredSlice && hoveredSlice !== seg.key;
-                return (
-                  <circle
-                    key={seg.key}
-                    cx="90"
-                    cy="90"
-                    r={radius}
-                    fill="none"
-                    stroke={seg.color}
-                    strokeWidth={strokeWidth}
-                    strokeDasharray={`${seg.dashLength} ${circumference}`}
-                    strokeDashoffset={seg.dashOffset}
-                    className="transition-opacity duration-150 cursor-pointer"
-                    style={{ opacity: isDimmed ? 0.45 : 1 }}
-                    onMouseEnter={() => setHoveredSlice(seg.key)}
-                    onMouseLeave={() => setHoveredSlice(null)}
-                  />
-                );
-              })}
-            </svg>
-
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none select-none">
-              <span className="text-[42px] xl:text-[46px] font-bold text-[#1C1C1C] leading-none tracking-tight tabular-nums">
-                {totalIncidents}
-              </span>
-              <span className="mt-1.5 text-[15px] font-medium text-[#64748B] leading-snug text-center">
-                Total
-                <br />
-                Incidents
-              </span>
-            </div>
-          </div>
-
-          {/* Side-by-Side Breakdown Legends at Bottom */}
-          <div className="w-full pt-5 border-t border-[#EDF2F7] grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-3 sm:gap-2 shrink-0">
-            {breakdownItems.map((item) => {
-              const isHighlighted = hoveredSlice === item.key;
-              return (
-                <div
-                  key={item.key}
-                  onMouseEnter={() => setHoveredSlice(item.key)}
-                  onMouseLeave={() => setHoveredSlice(null)}
-                  className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-[8px] transition-colors cursor-pointer ${
-                    isHighlighted ? 'bg-[#F8FAFC]' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 whitespace-nowrap">
-                    <span
-                      className="w-[10px] h-[10px] rounded-full shrink-0"
-                      style={{ backgroundColor: item.color }}
-                      aria-hidden="true"
+                  <svg
+                    viewBox="0 0 180 180"
+                    className="w-full h-full -rotate-90"
+                    role="img"
+                    aria-label={`Total incidents ${totalIncidents}`}
+                  >
+                    <circle
+                      cx="90"
+                      cy="90"
+                      r={radius}
+                      fill="none"
+                      stroke="#F1F5F9"
+                      strokeWidth={strokeWidth}
                     />
-                    <span className="text-[13.5px] font-medium text-[#334155]">
-                      {item.label}
+                    {donutSegments.map((seg) => {
+                      const isDimmed = hoveredSlice && hoveredSlice !== seg.key;
+                      return (
+                        <circle
+                          key={seg.key}
+                          cx="90"
+                          cy="90"
+                          r={radius}
+                          fill="none"
+                          stroke={seg.color}
+                          strokeWidth={strokeWidth}
+                          strokeDasharray={`${seg.dashLength} ${circumference}`}
+                          strokeDashoffset={seg.dashOffset}
+                          className="transition-opacity duration-150 cursor-pointer"
+                          style={{ opacity: isDimmed ? 0.45 : 1 }}
+                          onMouseEnter={() => setHoveredSlice(seg.key)}
+                          onMouseLeave={() => setHoveredSlice(null)}
+                        />
+                      );
+                    })}
+                  </svg>
+
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none select-none">
+                    <span className="text-[42px] xl:text-[46px] font-bold text-[#1C1C1C] leading-none tracking-tight tabular-nums">
+                      {totalIncidents}
+                    </span>
+                    <span className="mt-1.5 text-[15px] font-medium text-[#64748B] leading-snug text-center">
+                      Total
+                      <br />
+                      Incidents
                     </span>
                   </div>
-                  <span className="mt-1 text-[20px] font-bold text-[#0F172A] tabular-nums leading-none">
-                    {item.value}
-                  </span>
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Side-by-Side Breakdown Legends at Bottom */}
+                <div className="w-full pt-5 border-t border-[#EDF2F7] grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-3 sm:gap-2 shrink-0">
+                  {breakdownItems.map((item) => {
+                    const isHighlighted = hoveredSlice === item.key;
+                    return (
+                      <div
+                        key={item.key}
+                        onMouseEnter={() => setHoveredSlice(item.key)}
+                        onMouseLeave={() => setHoveredSlice(null)}
+                        className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-[8px] transition-colors cursor-pointer ${
+                          isHighlighted ? 'bg-[#F8FAFC]' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                          <span
+                            className="w-[10px] h-[10px] rounded-full shrink-0"
+                            style={{ backgroundColor: item.color }}
+                            aria-hidden="true"
+                          />
+                          <span className="text-[13.5px] font-medium text-[#334155]">
+                            {item.label}
+                          </span>
+                        </div>
+                        <span className="mt-1 text-[20px] font-bold text-[#0F172A] tabular-nums leading-none">
+                          {item.value}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
         </section>
 
-        {/* Right Card: Ready to Receive Alerts / Not Available State */}
-        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-6 sm:p-8 flex flex-col items-center justify-center text-center shadow-2xs h-[510px] overflow-hidden">
+        {/* Right Card: Wide Standby Status Card */}
+        <section className="bg-white border border-[#E8E8E8] rounded-[12px] p-6 sm:p-8 shadow-2xs flex flex-col items-center justify-center text-center h-[510px] overflow-hidden">
           <div className="flex flex-col items-center text-center max-w-md w-full">
-            {!isConnected ? (
-              <div
-                className="w-20 h-20 rounded-full bg-[#FFF8EC] border border-[#F2D9AC] flex items-center justify-center text-[#B75000]"
-                aria-hidden="true"
-              >
-                <WifiOff className="w-8 h-8 stroke-[1.8]" />
-              </div>
-            ) : isAvailable ? (
-              <div
-                className="w-20 h-20 rounded-full bg-[#E6F4EA] border border-[#C6ECD9] flex items-center justify-center text-[#11895E] sv-standby-ring"
-                aria-hidden="true"
-              >
-                <Radio className="w-8 h-8 stroke-[1.8]" />
-              </div>
-            ) : (
-              <div
-                className="w-20 h-20 rounded-full bg-[#F1F5F9] border border-[#CBD5E1] flex items-center justify-center text-[#475569]"
-                aria-hidden="true"
-              >
-                <BellOff className="w-8 h-8 stroke-[1.8]" />
-              </div>
-            )}
-
-            <h2 className="mt-6 text-[24px] sm:text-[26px] font-bold text-[#1C1C1C] leading-[1.25] tracking-tight">
-              {!isConnected
-                ? 'Connection interrupted'
-                : isAvailable
-                ? 'Ready to receive alerts'
-                : 'Not available for alerts'}
-            </h2>
-
-            <p className="mt-3 text-[15px] sm:text-[16px] font-medium text-[#475569] leading-[1.5]">
-              {!isConnected
-                ? 'Attempting to restore connection to the alert monitoring server.'
-                : isAvailable
-                ? 'You are available to receive incoming emergency alerts.'
-                : 'Your status is set to Not Available.'}
-            </p>
-
-            {(!isConnected || isAvailable) && (
-              <p className="mt-1.5 text-[13px] sm:text-[14px] font-normal text-[#64748B] leading-[1.5]">
-                {!isConnected
-                  ? 'Emergency alert delivery will resume automatically once reconnected.'
-                  : 'An alert will appear automatically when your assistance is required.'}
-              </p>
-            )}
-
-            {onAvailabilityChange && isConnected && (
-              <div className="mt-6 inline-flex items-center gap-3">
-                <span className="text-[14px] font-bold text-[#1A202C]">
-                  Available
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={isAvailable}
-                  onClick={() => onAvailabilityChange(!isAvailable)}
-                  className={`w-11 h-6 flex items-center rounded-full p-1 duration-300 cursor-pointer ${
-                    isAvailable ? 'bg-[#11895E]' : 'bg-[#CBD5E1]'
-                  }`}
-                >
+                {!isConnected ? (
                   <div
-                    className={`bg-white w-4 h-4 rounded-full shadow-md transform duration-300 ${
-                      isAvailable ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                    className="w-20 h-20 rounded-full bg-[#FFF8EC] border border-[#F2D9AC] flex items-center justify-center text-[#B75000]"
+                    aria-hidden="true"
+                  >
+                    <WifiOff className="w-8 h-8 stroke-[1.8]" />
+                  </div>
+                ) : isAvailable ? (
+                  <div
+                    className="w-20 h-20 rounded-full bg-[#E6F4EA] border border-[#C6ECD9] flex items-center justify-center text-[#11895E] sv-standby-ring"
+                    aria-hidden="true"
+                  >
+                    <Radio className="w-8 h-8 stroke-[1.8]" />
+                  </div>
+                ) : (
+                  <div
+                    className="w-20 h-20 rounded-full bg-[#F1F5F9] border border-[#CBD5E1] flex items-center justify-center text-[#475569]"
+                    aria-hidden="true"
+                  >
+                    <BellOff className="w-8 h-8 stroke-[1.8]" />
+                  </div>
+                )}
+
+                <h2 className="mt-6 text-[24px] sm:text-[26px] font-bold text-[#1C1C1C] leading-[1.25] tracking-tight">
+                  {!isConnected
+                    ? 'Connection interrupted'
+                    : isAvailable
+                    ? 'Ready to receive alerts'
+                    : 'Not available for alerts'}
+                </h2>
+
+                <p className="mt-3 text-[15px] sm:text-[16px] font-medium text-[#475569] leading-[1.5]">
+                  {!isConnected
+                    ? 'Attempting to restore connection to the alert monitoring server.'
+                    : isAvailable
+                    ? 'You are available to receive incoming emergency alerts.'
+                    : 'Your status is set to Not Available.'}
+                </p>
+
+                {(!isConnected || isAvailable) && (
+                  <p className="mt-1.5 text-[13px] sm:text-[14px] font-normal text-[#64748B] leading-[1.5]">
+                    {!isConnected
+                      ? 'Emergency alert delivery will resume automatically once reconnected.'
+                      : 'An alert will appear automatically when your assistance is required.'}
+                  </p>
+                )}
+
+                {onAvailabilityChange && isConnected && (
+                  <div className="mt-6 inline-flex items-center gap-3">
+                    <span className="text-[14px] font-bold text-[#1A202C]">
+                      Available
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isAvailable}
+                      onClick={() => onAvailabilityChange(!isAvailable)}
+                      className={`w-11 h-6 flex items-center rounded-full p-1 duration-300 cursor-pointer ${
+                        isAvailable ? 'bg-[#11895E]' : 'bg-[#CBD5E1]'
+                      }`}
+                    >
+                      <div
+                        className={`bg-white w-4 h-4 rounded-full shadow-md transform duration-300 ${
+                          isAvailable ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
         </section>
       </div>
     </div>
