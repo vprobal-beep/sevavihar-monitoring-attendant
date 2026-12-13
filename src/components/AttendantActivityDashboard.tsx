@@ -321,7 +321,7 @@ export const AttendantActivityDashboard: React.FC<
       </div>
 
       {/* 6 KPI Cards Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-[10px] xl:gap-[12px] w-full h-auto select-none">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-[10px] xl:gap-[12px] w-full h-auto select-none">
         {kpiCards.map((card) => {
           const IconComponent = card.icon;
           return (
