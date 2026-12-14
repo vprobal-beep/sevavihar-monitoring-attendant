@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Layers } from 'lucide-react';
 import { AttendantHeader } from '../components/AttendantHeader';
 import { AttendantActivityDashboard } from '../components/AttendantActivityDashboard';
 import {
@@ -17,10 +16,17 @@ type AlertQueueItem = IncomingAlertData & {
   flowType: IncidentFlowType;
   battery: number;
   lastUpdated: string;
+  fullAddress?: string;
+  coordinates?: string;
   emergencyContact: {
     name: string;
     phone: string;
   };
+  emergencyContacts?: {
+    name: string;
+    relation: string;
+    phone: string;
+  }[];
 };
 
 interface DemoInstanceConfig {
@@ -53,12 +59,20 @@ const DEMO_INSTANCES: DemoInstanceConfig[] = [
         deviceId: 'XPN-05188',
         deviceStatus: 'Online',
         lastLocation: 'Jagadhri, Haryana',
+        fullAddress: '26E, Professor Colony, Krishna Colony, Prem Colony, Jagadhri, Haryana 135001',
+        coordinates: '30.1691° N, 77.3005° E',
         battery: 81,
         lastUpdated: '30s ago',
         emergencyContact: {
           name: 'Jaideep Singh',
           phone: '+91 8950716294',
         },
+        emergencyContacts: [
+          { name: 'Jaideep Singh', relation: 'Son', phone: '+91 89507 16294' },
+          { name: 'Amanpreet Kaur', relation: 'Daughter', phone: '+91 82958 86035' },
+          { name: 'Harjit Kaur', relation: 'Sister', phone: '+91 98124 55102' },
+          { name: 'Dr. Rajesh Verma', relation: 'Physician', phone: '+91 94160 33890' },
+        ],
       },
       {
         id: 'ALT-09837',
@@ -67,7 +81,7 @@ const DEMO_INSTANCES: DemoInstanceConfig[] = [
         parentName: 'Sureshchandra Patel',
         gender: 'Male',
         age: 79,
-        parentPhone: '+91 9825044918',
+        parentPhone: '+91 98250 44918',
         alertType: 'Fall Detected',
         statusLabel: 'New alert',
         timeAgoLabel: 'Just now',
@@ -75,12 +89,20 @@ const DEMO_INSTANCES: DemoInstanceConfig[] = [
         deviceId: 'SV-WR-2910',
         deviceStatus: 'Online',
         lastLocation: 'Satellite, Ahmedabad',
+        fullAddress: '14 Shantiniketan Society, Satellite Road, Ahmedabad, Gujarat',
+        coordinates: '23.0258° N, 72.5214° E',
         battery: 51,
         lastUpdated: '22s ago',
         emergencyContact: {
           name: 'Kunal Patel',
           phone: '+91 98251 90344',
         },
+        emergencyContacts: [
+          { name: 'Kunal Patel', relation: 'Son', phone: '+91 98251 90344' },
+          { name: 'Meera Patel', relation: 'Daughter', phone: '+91 98250 11842' },
+          { name: 'Rameshbhai Desai', relation: 'Brother', phone: '+91 98240 65210' },
+          { name: 'Dr. Anjali Shah', relation: 'Physician', phone: '+91 98795 30112' },
+        ],
       },
     ],
   },
@@ -97,7 +119,7 @@ const DEMO_INSTANCES: DemoInstanceConfig[] = [
         parentName: 'Meenakshi Iyer',
         gender: 'Female',
         age: 72,
-        parentPhone: '+91 9840122819',
+        parentPhone: '+91 98401 22819',
         alertType: 'Fall Detected',
         statusLabel: 'New alert',
         timeAgoLabel: 'Just now',
@@ -105,12 +127,20 @@ const DEMO_INSTANCES: DemoInstanceConfig[] = [
         deviceId: 'SV-WR-3184',
         deviceStatus: 'Online',
         lastLocation: 'Indiranagar, Bengaluru',
+        fullAddress: '100 Feet Road, HAL 2nd Stage, Indiranagar, Bengaluru',
+        coordinates: '12.9716° N, 77.6412° E',
         battery: 42,
         lastUpdated: '18s ago',
         emergencyContact: {
           name: 'Karthik Iyer',
           phone: '+91 98450 88213',
         },
+        emergencyContacts: [
+          { name: 'Karthik Iyer', relation: 'Son', phone: '+91 98450 88213' },
+          { name: 'Divya Krishnan', relation: 'Daughter', phone: '+91 98451 44019' },
+          { name: 'Subramanian Iyer', relation: 'Brother', phone: '+91 98400 71290' },
+          { name: 'Dr. Kavitha Rao', relation: 'Physician', phone: '+91 98452 60918' },
+        ],
       },
     ],
   },
@@ -135,12 +165,20 @@ const DEMO_INSTANCES: DemoInstanceConfig[] = [
         deviceId: 'SV-PD-1827',
         deviceStatus: 'Offline',
         lastLocation: 'Greater Kailash I, New Delhi',
+        fullAddress: 'M-42 Greater Kailash Part I, New Delhi 110048',
+        coordinates: '28.5494° N, 77.2425° E',
         battery: 64,
         lastUpdated: '45s ago',
         emergencyContact: {
           name: 'Neha Sharma',
           phone: '+91 98114 77021',
         },
+        emergencyContacts: [
+          { name: 'Neha Sharma', relation: 'Daughter', phone: '+91 98114 77021' },
+          { name: 'Rohit Sharma', relation: 'Son', phone: '+91 98110 55412' },
+          { name: 'Sunita Verma', relation: 'Neighbor', phone: '+91 98102 33981' },
+          { name: 'Dr. Rajiv Malhotra', relation: 'Physician', phone: '+91 98111 20845' },
+        ],
       },
     ],
   },
@@ -158,6 +196,7 @@ function formatClock(date: Date): string {
 export const MonitoringAttendantStandbyView: React.FC = () => {
   const [activeInstanceId, setActiveInstanceId] =
     useState<DemoInstanceConfig['id']>('instance-1');
+  const [designVersion, setDesignVersion] = useState<'v1' | 'v2' | 'v3'>('v1');
   const [isConnected, setIsConnected] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -302,11 +341,53 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
         className="sticky top-0 z-[60] w-full bg-[#0F172A] text-white border-b border-[#334155] px-4 sm:px-6 lg:px-[30px] py-1.5 lg:min-h-[44px] flex flex-wrap items-center justify-between gap-2 select-none"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="inline-flex items-center gap-1.5 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/40 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#FCD34D] shrink-0">
-            <Layers className="w-3 h-3" aria-hidden="true" />
-            Demo Only
-          </span>
-          <span className="text-[12px] font-medium text-[#CBD5E1] truncate">
+          <div
+            role="tablist"
+            aria-label="Switch layout design version"
+            className="inline-flex items-center rounded-full bg-[#1E293B] p-0.5 border border-[#334155] shrink-0"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={designVersion === 'v1'}
+              onClick={() => setDesignVersion('v1')}
+              className={`h-6 px-3 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                designVersion === 'v1'
+                  ? 'bg-white text-[#0F172A] shadow-2xs'
+                  : 'text-[#CBD5E1] hover:text-white'
+              }`}
+            >
+              Design v1
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={designVersion === 'v2'}
+              onClick={() => setDesignVersion('v2')}
+              className={`h-6 px-3 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                designVersion === 'v2'
+                  ? 'bg-white text-[#0F172A] shadow-2xs'
+                  : 'text-[#CBD5E1] hover:text-white'
+              }`}
+            >
+              Design v2
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={designVersion === 'v3'}
+              onClick={() => setDesignVersion('v3')}
+              className={`h-6 px-3 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                designVersion === 'v3'
+                  ? 'bg-white text-[#0F172A] shadow-2xs'
+                  : 'text-[#CBD5E1] hover:text-white'
+              }`}
+            >
+              Design v3
+            </button>
+          </div>
+
+          <span className="hidden xl:inline text-[12px] font-medium text-[#CBD5E1] truncate">
             For demo purpose only — not part of UI
           </span>
         </div>
@@ -353,6 +434,7 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
             key={`${acceptedIncident.incidentCode}-${activeInstanceId}`}
             incident={acceptedIncident}
             onComplete={handleCompleteIncident}
+            designVersion={designVersion}
           />
         ) : (
           <AttendantActivityDashboard

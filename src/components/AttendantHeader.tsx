@@ -206,14 +206,14 @@ export const AttendantHeader: React.FC<AttendantHeaderProps> = ({
               <div
                 role="status"
                 aria-live="polite"
-                className={`h-[36px] sm:h-[44px] px-3 sm:px-4 rounded-[64px] bg-white border flex items-center gap-2 shadow-2xs shrink-0 ${
+                className={`h-[36px] sm:h-[42px] px-3.5 sm:px-4 rounded-[64px] border flex items-center gap-2 shadow-2xs shrink-0 ${
                   !isConnected
-                    ? 'border-[#F2D9AC]'
+                    ? 'bg-[#FFF8EC] border-[#F2D9AC]'
                     : inIncident
-                    ? 'border-[#F7C5C5]'
+                    ? 'bg-[#FEF0F0] border-[#F7C5C5]'
                     : isAvailable
-                    ? 'border-[#C6ECD9]'
-                    : 'border-[#CBD5E1]'
+                    ? 'bg-white border-[#C6ECD9]'
+                    : 'bg-white border-[#CBD5E1]'
                 }`}
               >
                 <span
