@@ -196,7 +196,9 @@ function formatClock(date: Date): string {
 export const MonitoringAttendantStandbyView: React.FC = () => {
   const [activeInstanceId, setActiveInstanceId] =
     useState<DemoInstanceConfig['id']>('instance-1');
-  const [designVersion, setDesignVersion] = useState<'v1' | 'v2' | 'v3'>('v1');
+  const [designVersion, setDesignVersion] = useState<'v1' | 'v2' | 'v3' | 'v4'>(
+    'v1'
+  );
   const [isConnected, setIsConnected] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -384,6 +386,19 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
               }`}
             >
               Design v3
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={designVersion === 'v4'}
+              onClick={() => setDesignVersion('v4')}
+              className={`h-6 px-3 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                designVersion === 'v4'
+                  ? 'bg-white text-[#0F172A] shadow-2xs'
+                  : 'text-[#CBD5E1] hover:text-white'
+              }`}
+            >
+              Design v4
             </button>
           </div>
 

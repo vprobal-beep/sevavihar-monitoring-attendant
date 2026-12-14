@@ -62,6 +62,7 @@ type CallPhase =
   | 'mobile-ended'
   | 'mobile-unanswered'
   | 'emergency-dialing'
+  | 'emergency-cancelled'
   | 'emergency-connected'
   | 'emergency-ended';
 
@@ -122,7 +123,7 @@ function formatTimeInput(date: Date): string {
 interface ActiveIncidentViewProps {
   incident: ActiveIncidentDetails;
   onComplete: () => void;
-  designVersion?: 'v1' | 'v2' | 'v3';
+  designVersion?: 'v1' | 'v2' | 'v3' | 'v4';
 }
 
 const CALL_DURATION_SEC = 15;
@@ -171,6 +172,15 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   const [isChatHighlighted, setIsChatHighlighted] = useState(false);
   const [draftMessage, setDraftMessage] = useState('');
   const [wasMobileCancelled, setWasMobileCancelled] = useState(false);
+  const [wearableOutcome, setWearableOutcome] = useState<
+    'none' | 'skipped' | 'cancelled' | 'no-answer' | 'answered'
+  >('none');
+  const [mobileOutcome, setMobileOutcome] = useState<
+    'none' | 'skipped' | 'cancelled' | 'no-answer' | 'answered'
+  >('none');
+  const [emergencyOutcome, setEmergencyOutcome] = useState<
+    'none' | 'cancelled' | 'connected'
+  >('none');
   const [isMarkedResolved, setIsMarkedResolved] = useState(false);
   const promptedPhasesRef = useRef<Set<string>>(new Set());
 
@@ -183,12 +193,13 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
-    chatOpenRef.current = chatOpen;
-    if (chatOpen) {
+    const isChatVisible = chatOpen || designVersion === 'v4';
+    chatOpenRef.current = isChatVisible;
+    if (isChatVisible) {
       setUnreadCount(0);
       setIsChatHighlighted(false);
     }
-  }, [chatOpen]);
+  }, [chatOpen, designVersion]);
 
   const getOrCreateAudioContext = useCallback((): AudioContext | null => {
     if (typeof window === 'undefined') return null;
@@ -339,7 +350,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       isMarkedResolved ||
       isEndedPhase ||
       phase === 'wearable-cancelled' ||
-      phase === 'mobile-unanswered'
+      phase === 'mobile-unanswered' ||
+      phase === 'emergency-cancelled'
     ) {
       return;
     }
@@ -360,6 +372,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         flowType === 'wearable-answered' &&
         secondsLeft <= CALL_DURATION_SEC - ANSWER_AFTER_SEC + 1
       ) {
+        setWearableOutcome('answered');
         setPhase('wearable-connected');
         setCallElapsedSec(0);
         return;
@@ -371,6 +384,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         flowType === 'mobile-answered' &&
         secondsLeft <= CALL_DURATION_SEC - ANSWER_AFTER_SEC + 1
       ) {
+        setMobileOutcome('answered');
         setPhase('mobile-connected');
         setCallElapsedSec(0);
         return;
@@ -382,11 +396,15 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       }
 
       if (phase === 'wearable') {
+        setWearableOutcome('no-answer');
+        setMobileOutcome('none');
         setPhase('mobile');
         setSecondsLeft(CALL_DURATION_SEC);
       } else if (phase === 'mobile') {
+        setMobileOutcome('no-answer');
         setPhase('mobile-unanswered');
       } else if (phase === 'emergency-dialing') {
+        setEmergencyOutcome('connected');
         setPhase('emergency-connected');
         setCallElapsedSec(0);
       }
@@ -415,29 +433,44 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   }, [phase, isConnectedPhase, callElapsedSec, endActiveCall]);
 
   const handleCallWearable = () => {
+    setWearableOutcome('none');
     setWasMobileCancelled(false);
     setPhase('wearable');
     setSecondsLeft(initialWearableSec);
   };
 
-  const handleCallMobile = () => {
+  const handleSkipWearableToMobile = () => {
+    setWearableOutcome('skipped');
     setWasMobileCancelled(false);
+    setMobileOutcome('none');
+    setPhase('mobile');
+    setSecondsLeft(CALL_DURATION_SEC);
+  };
+
+  const handleCallMobile = () => {
+    if (wearableOutcome === 'none') {
+      setWearableOutcome('skipped');
+    }
+    setWasMobileCancelled(false);
+    setMobileOutcome('none');
     setPhase('mobile');
     setSecondsLeft(CALL_DURATION_SEC);
   };
 
   const handleCancelWearableCall = () => {
+    setWearableOutcome('cancelled');
     setPhase('wearable-cancelled');
   };
 
   const handleCancelMobileCall = () => {
     setWasMobileCancelled(true);
+    setMobileOutcome('cancelled');
     setPhase('mobile-unanswered');
   };
 
   const handleCancel112Call = () => {
-    setWasMobileCancelled(true);
-    setPhase('mobile-unanswered');
+    setEmergencyOutcome('cancelled');
+    setPhase('emergency-cancelled');
   };
 
   const handleEndActiveCall = () => {
@@ -451,6 +484,13 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   };
 
   const handleCall112 = () => {
+    if (wearableOutcome === 'none') {
+      setWearableOutcome('skipped');
+    }
+    if (mobileOutcome === 'none') {
+      setMobileOutcome('skipped');
+    }
+    setEmergencyOutcome('none');
     setPhase('emergency-dialing');
     setSecondsLeft(EMERGENCY_DIAL_DURATION_SEC);
   };
@@ -522,12 +562,12 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   }, [phase, incident, playIncomingMessageSound]);
 
   useEffect(() => {
-    if (!chatOpen || messages.length === 0) return;
+    if ((!chatOpen && designVersion !== 'v4') || messages.length === 0) return;
     const rafId = window.requestAnimationFrame(() => {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [messages.length, chatOpen]);
+  }, [messages.length, chatOpen, designVersion]);
 
   const handleSendMessage = (overrideText?: string) => {
     const trimmed = (overrideText ?? draftMessage).trim();
@@ -608,31 +648,32 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       ? 'current'
       : phase === 'wearable-connected'
       ? 'connected'
-      : phase === 'wearable-ended'
+      : phase === 'wearable-ended' || wearableOutcome === 'answered'
       ? 'answered'
-      : 'missed';
+      : wearableOutcome !== 'none'
+      ? 'missed'
+      : 'upcoming';
 
   const mobileStepState: StepState =
-    phase === 'wearable' ||
-    phase === 'wearable-cancelled' ||
-    phase === 'wearable-connected' ||
-    phase === 'wearable-ended'
-      ? 'upcoming'
-      : phase === 'mobile'
+    phase === 'mobile'
       ? 'current'
       : phase === 'mobile-connected'
       ? 'connected'
-      : phase === 'mobile-ended'
+      : phase === 'mobile-ended' || mobileOutcome === 'answered'
       ? 'answered'
-      : 'missed';
+      : mobileOutcome !== 'none'
+      ? 'missed'
+      : 'upcoming';
 
   const emergencyStepState: StepState =
     phase === 'emergency-dialing'
       ? 'current'
       : phase === 'emergency-connected'
       ? 'connected'
-      : phase === 'emergency-ended'
+      : phase === 'emergency-ended' || emergencyOutcome === 'connected'
       ? 'answered'
+      : emergencyOutcome === 'cancelled'
+      ? 'missed'
       : 'upcoming';
 
   const resolvedStepState: StepState = isMarkedResolved
@@ -651,13 +692,15 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       sublabel:
         wearableStepState === 'current'
           ? 'Connecting'
-          : phase === 'wearable-cancelled'
-          ? 'Cancelled'
-          : wearableStepState === 'missed'
-          ? 'No answer'
           : wearableStepState === 'connected' ||
             wearableStepState === 'answered'
           ? 'Answered'
+          : wearableOutcome === 'skipped'
+          ? 'Skipped'
+          : wearableOutcome === 'cancelled'
+          ? 'Cancelled'
+          : wearableOutcome === 'no-answer'
+          ? 'No answer'
           : undefined,
       state: wearableStepState,
     },
@@ -665,12 +708,16 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       id: 'mobile',
       label: 'Mobile',
       sublabel:
-        phase === 'mobile'
+        mobileStepState === 'current'
           ? 'Connecting'
-          : mobileStepState === 'missed'
-          ? 'No answer'
           : mobileStepState === 'connected' || mobileStepState === 'answered'
           ? 'Answered'
+          : mobileOutcome === 'skipped'
+          ? 'Skipped'
+          : mobileOutcome === 'cancelled'
+          ? 'Cancelled'
+          : mobileOutcome === 'no-answer'
+          ? 'No answer'
           : undefined,
       state: mobileStepState,
     },
@@ -678,11 +725,13 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       id: '112',
       label: '112',
       sublabel:
-        phase === 'emergency-dialing'
+        emergencyStepState === 'current'
           ? 'Connecting'
           : emergencyStepState === 'connected' ||
             emergencyStepState === 'answered'
           ? 'Connected'
+          : emergencyOutcome === 'cancelled'
+          ? 'Cancelled'
           : undefined,
       state: emergencyStepState,
     },
@@ -875,46 +924,45 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   </span>
                 </div>
 
-                {/* Right-Side Map Controls (Fullscreen + Zoom) */}
-                <div className="absolute right-2.5 bottom-[82px] z-10 flex flex-col gap-1.5">
+                {/* Top-Right Fullscreen Expand Button */}
+                <button
+                  type="button"
+                  onClick={() => setFullscreenMapOpen(true)}
+                  className="absolute top-2.5 right-2.5 z-10 size-8 rounded-[8px] bg-white/95 hover:bg-white text-[#1A202C] hover:text-[#0D6E4B] shadow-sm border border-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
+                  title="Expand Fullscreen Map"
+                  aria-label="Expand Fullscreen Map"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+
+                {/* Bottom-Right Map Zoom Controls */}
+                <div className="absolute right-2.5 bottom-[88px] z-10 flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden">
                   <button
                     type="button"
-                    onClick={() => setFullscreenMapOpen(true)}
-                    className="size-8 rounded-[8px] bg-white/95 hover:bg-white text-[#1A202C] hover:text-[#0D6E4B] shadow-sm border border-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
-                    title="Expand Fullscreen Map"
-                    aria-label="Expand Fullscreen Map"
+                    onClick={() =>
+                      setInlineMapZoom((z) =>
+                        Math.min(1.8, +(z + 0.2).toFixed(2))
+                      )
+                    }
+                    className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] border-b border-[#E2E8F0] cursor-pointer"
+                    title="Zoom In"
+                    aria-label="Zoom in"
                   >
-                    <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    +
                   </button>
-
-                  <div className="flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setInlineMapZoom((z) =>
-                          Math.min(1.8, +(z + 0.2).toFixed(2))
-                        )
-                      }
-                      className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] border-b border-[#E2E8F0] cursor-pointer"
-                      title="Zoom In"
-                      aria-label="Zoom in"
-                    >
-                      +
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setInlineMapZoom((z) =>
-                          Math.max(1, +(z - 0.2).toFixed(2))
-                        )
-                      }
-                      className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] cursor-pointer"
-                      title="Zoom Out"
-                      aria-label="Zoom out"
-                    >
-                      −
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInlineMapZoom((z) =>
+                        Math.max(1, +(z - 0.2).toFixed(2))
+                      )
+                    }
+                    className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] cursor-pointer"
+                    title="Zoom Out"
+                    aria-label="Zoom out"
+                  >
+                    −
+                  </button>
                 </div>
 
                 {/* Floating Bottom Address & Share Overlay Card */}
@@ -961,6 +1009,9 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
             </div>
   );
 
+  const isRightSideContacts =
+    designVersion === 'v1' || designVersion === 'v3';
+
   const emergencyContactsPanel = (
     <div className="flex flex-col min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2 min-h-[28px]">
@@ -973,38 +1024,72 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               </div>
 
               <div className="mt-2.5 flex flex-col gap-2.5 flex-1">
-                {emergencyContacts.map((contact, idx) => (
-                  <div
-                    key={`${contact.phone}-${idx}`}
-                    className="flex-1 rounded-[12px] border border-[#E8ECE9] bg-white hover:bg-[#F8FAFC] px-4 py-3.5 flex items-center justify-between gap-3 transition-colors"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="size-11 rounded-full bg-[#E8F8F0] text-[#0D6E4B] font-bold text-[14px] flex items-center justify-center shrink-0">
-                        {getInitials(contact.name)}
+                {emergencyContacts.map((contact, idx) =>
+                  isRightSideContacts ? (
+                    <div
+                      key={`${contact.phone}-${idx}`}
+                      className="flex-1 rounded-[12px] border border-[#E8ECE9] bg-white hover:bg-[#F8FAFC] px-4 py-3.5 flex flex-col justify-center text-left transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="size-10 rounded-full bg-[#E8F8F0] text-[#0D6E4B] font-bold text-[13.5px] flex items-center justify-center shrink-0">
+                          {getInitials(contact.name)}
+                        </div>
+
+                        <a
+                          href={`tel:${contact.phone}`}
+                          className="size-9.5 rounded-full bg-white hover:bg-[#E8F8F0] border border-[#DCE5E0] text-[#0D6E4B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                          title={`Call ${contact.name}`}
+                          aria-label={`Call ${contact.name}`}
+                        >
+                          <Phone
+                            className="w-4 h-4 stroke-[2]"
+                            aria-hidden="true"
+                          />
+                        </a>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[16.5px] font-bold text-[#1A202C] truncate leading-tight">
+
+                      <div className="mt-2.5 min-w-0 text-left">
+                        <p className="text-[15.5px] font-bold text-[#1A202C] truncate leading-tight">
                           {contact.name}
                         </p>
-                        <p className="text-[14.5px] font-medium text-[#64748B] tabular-nums leading-tight mt-1 truncate">
+                        <p className="text-[13.5px] font-medium text-[#64748B] tabular-nums leading-tight mt-1 truncate">
                           {contact.relation} · {contact.phone}
                         </p>
                       </div>
                     </div>
-
-                    <a
-                      href={`tel:${contact.phone}`}
-                      className="size-10 rounded-full bg-white hover:bg-[#E8F8F0] border border-[#DCE5E0] text-[#0D6E4B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                      title={`Call ${contact.name}`}
-                      aria-label={`Call ${contact.name}`}
+                  ) : (
+                    <div
+                      key={`${contact.phone}-${idx}`}
+                      className="flex-1 rounded-[12px] border border-[#E8ECE9] bg-white hover:bg-[#F8FAFC] px-4 py-3.5 flex items-center justify-between gap-3 transition-colors"
                     >
-                      <Phone
-                        className="w-4.5 h-4.5 stroke-[2]"
-                        aria-hidden="true"
-                      />
-                    </a>
-                  </div>
-                ))}
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="size-11 rounded-full bg-[#E8F8F0] text-[#0D6E4B] font-bold text-[14px] flex items-center justify-center shrink-0">
+                          {getInitials(contact.name)}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[16.5px] font-bold text-[#1A202C] truncate leading-tight">
+                            {contact.name}
+                          </p>
+                          <p className="text-[14.5px] font-medium text-[#64748B] tabular-nums leading-tight mt-1 truncate">
+                            {contact.relation} · {contact.phone}
+                          </p>
+                        </div>
+                      </div>
+
+                      <a
+                        href={`tel:${contact.phone}`}
+                        className="size-10 rounded-full bg-white hover:bg-[#E8F8F0] border border-[#DCE5E0] text-[#0D6E4B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                        title={`Call ${contact.name}`}
+                        aria-label={`Call ${contact.name}`}
+                      >
+                        <Phone
+                          className="w-4.5 h-4.5 stroke-[2]"
+                          aria-hidden="true"
+                        />
+                      </a>
+                    </div>
+                  )
+                )}
               </div>
             </div>
   );
@@ -1213,7 +1298,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={handleCallMobile}
+                  onClick={handleSkipWearableToMobile}
                   className="h-10 px-4 rounded-[10px] border border-[#064E3B] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
                 >
                   Skip to mobile
@@ -1317,17 +1402,23 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 className="mt-1.5 text-[13.5px] font-medium text-[#64748B] leading-5"
               >
                 {wasMobileCancelled
-                  ? 'Call stopped — escalate or retry from top actions'
+                  ? 'Mobile call stopped — retry or choose a channel above'
+                  : wearableOutcome === 'skipped'
+                  ? 'Wearable skipped and mobile went unanswered'
+                  : wearableOutcome === 'cancelled'
+                  ? 'Wearable cancelled and mobile went unanswered'
                   : 'Wearable and mobile both went unanswered'}
               </p>
 
-              <button
-                type="button"
-                onClick={handleCall112}
-                className="mt-5 w-full max-w-[270px] h-11 px-5 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
-              >
-                Escalate — call 112
-              </button>
+              {!wasMobileCancelled && (
+                <button
+                  type="button"
+                  onClick={handleCall112}
+                  className="mt-5 w-full max-w-[270px] h-11 px-5 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+                >
+                  Escalate — call 112
+                </button>
+              )}
             </div>
           )}
 
@@ -1375,6 +1466,32 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   Cancel call
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Phase 5b: Emergency 112 Call Cancelled */}
+          {phase === 'emergency-cancelled' && (
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-3">
+              <div className="size-24 rounded-full bg-[#FEF0F0] flex items-center justify-center shrink-0">
+                <div className="size-15 rounded-full bg-white border border-[#FECACA] shadow-2xs flex items-center justify-center text-[#DC2626]">
+                  <AlertTriangle
+                    className="w-7 h-7 stroke-[1.8]"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              <h3 className="mt-5 text-[22px] font-bold text-[#DC2626] leading-snug">
+                Call cancelled
+              </h3>
+
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-1.5 text-[13.5px] font-medium text-[#64748B] leading-5"
+              >
+                Emergency 112 call stopped — retry or choose a channel above
+              </p>
             </div>
           )}
 
@@ -1777,7 +1894,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           </section>
         </div>
       ) : designVersion === 'v3' ? (
-        /* Design v3: Earlier Unified Main Workspace (Alert Banner + Member Header + Map | Calling Card in one card) + Separate Emergency Contacts Card on Extreme Right */
+        /* Design v3: Unified Main Workspace (Alert Banner + Member Header + Map | Calling Card in one card) + Separate Emergency Contacts Card on Extreme Right */
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_345px] gap-4 items-stretch">
           <div className="flex flex-col gap-3.5 min-w-0">
             {alertBannerSection}
@@ -1799,6 +1916,244 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-5 shadow-2xs flex flex-col min-w-0">
             {emergencyContactsPanel}
           </section>
+        </div>
+      ) : designVersion === 'v4' ? (
+        /* Design v4: 4-Card Layout (Person & Device Details | Live Map | Updated Calling Card | Supervisor Chat) */
+        <div className="flex flex-col gap-3.5">
+          {alertBannerSection}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[270px_minmax(0,1fr)_minmax(0,1.08fr)_295px] 2xl:grid-cols-[295px_minmax(0,1fr)_minmax(0,1.12fr)_320px] gap-4 items-stretch">
+            {/* Card 1: Person & Device Details + Emergency Contacts */}
+            <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-4 sm:p-5 shadow-2xs flex flex-col min-w-0 text-left">
+              <h2 className="text-[16px] font-bold text-[#1A202C]">
+                Person &amp; device details
+              </h2>
+
+              <div className="mt-4 flex items-center gap-3 min-w-0">
+                <div className="size-11 rounded-full bg-[#E8F8F0] border border-[#CBEAD9] text-[#064E3B] font-bold text-[14px] flex items-center justify-center shrink-0">
+                  {getInitials(incident.parentName)}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[17px] font-bold text-[#1A202C] leading-tight truncate">
+                    {incident.parentName}
+                  </p>
+                  <p className="text-[13.5px] font-medium text-[#64748B] leading-tight mt-0.5 truncate">
+                    {incident.gender} · {incident.age} years
+                  </p>
+                </div>
+              </div>
+
+              <dl className="mt-4 divide-y divide-[#F0F2F1] text-[13.5px]">
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] font-medium">Phone</dt>
+                  <dd className="font-semibold text-[#1A202C] tabular-nums">
+                    {incident.parentPhone}
+                  </dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] font-medium">Device ID</dt>
+                  <dd className="font-semibold text-[#1A202C] tabular-nums">
+                    {incident.deviceId}
+                  </dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] font-medium">Status</dt>
+                  <dd
+                    className={`inline-flex items-center gap-1.5 font-semibold ${
+                      isOffline ? 'text-[#B52217]' : 'text-[#11895E]'
+                    }`}
+                  >
+                    <span
+                      className={`size-2 rounded-full ${
+                        isOffline ? 'bg-[#D62E2E]' : 'bg-[#10B981]'
+                      }`}
+                    />
+                    {incident.deviceStatus}
+                  </dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] font-medium">Battery</dt>
+                  <dd className="font-semibold text-[#1A202C] tabular-nums">
+                    {incident.battery}%
+                  </dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] font-medium">Last updated</dt>
+                  <dd className="font-semibold text-[#1A202C] tabular-nums">
+                    {incident.lastUpdated}
+                  </dd>
+                </div>
+              </dl>
+
+              {/* Emergency Contacts List */}
+              <div className="mt-4 pt-3.5 border-t border-[#F0F2F1] flex-1 flex flex-col">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    Emergency contacts
+                  </span>
+                  <span className="text-[11.5px] font-semibold text-[#0D6E4B]">
+                    {emergencyContacts.length} contacts
+                  </span>
+                </div>
+                <div className="mt-2.5 flex-1 flex flex-col gap-2">
+                  {emergencyContacts.map((contact, idx) => (
+                    <div
+                      key={`${contact.phone}-${idx}`}
+                      className="flex-1 rounded-[10px] border border-[#E8ECE9] bg-[#F8FAF9] hover:bg-[#F1F5F3] px-3 py-2 flex items-center justify-between gap-2 transition-colors"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="size-8 rounded-full bg-[#E8F8F0] text-[#0D6E4B] font-bold text-[11.5px] flex items-center justify-center shrink-0">
+                          {getInitials(contact.name)}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13.5px] font-bold text-[#1A202C] truncate leading-tight">
+                            {contact.name}
+                          </p>
+                          <p className="text-[12px] font-medium text-[#64748B] tabular-nums truncate leading-tight mt-0.5">
+                            {contact.relation} · {contact.phone}
+                          </p>
+                        </div>
+                      </div>
+                      <a
+                        href={`tel:${contact.phone}`}
+                        className="size-7.5 rounded-full bg-white hover:bg-[#E8F8F0] border border-[#DCE5E0] text-[#0D6E4B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                        title={`Call ${contact.name}`}
+                        aria-label={`Call ${contact.name}`}
+                      >
+                        <Phone className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Card 2: Dedicated Live Location Map Card */}
+            <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-4 sm:p-5 shadow-2xs flex flex-col min-w-0 min-h-[480px]">
+              {liveMapPanel}
+            </section>
+
+            {/* Card 3: Calling Card (Today's Updated Call Card) */}
+            <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-4 sm:p-5 shadow-2xs flex flex-col items-center justify-between text-center min-h-[580px] min-w-0">
+              {callingCardContent}
+            </section>
+
+            {/* Card 4: Supervisor Chat Card */}
+            <section
+              aria-label="Supervisor Chat"
+              className="bg-white border border-[#E8E8E8] rounded-[14px] shadow-2xs flex flex-col min-w-0 overflow-hidden min-h-[580px]"
+            >
+              {/* Chat Header */}
+              <div className="px-4 py-3.5 bg-[#064E3B] text-white flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="size-9 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12.5px] flex items-center justify-center shrink-0">
+                    VD
+                  </div>
+                  <div className="min-w-0 text-left">
+                    <h2 className="text-[14.5px] font-bold leading-tight truncate">
+                      Vikram Deshmukh
+                    </h2>
+                    <p className="text-[11.5px] text-white/85 leading-tight mt-0.5 inline-flex items-center gap-1.5 truncate">
+                      <span className="size-1.5 rounded-full bg-[#34D399] shrink-0" />
+                      <span>Supervisor · {incident.incidentCode}</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Messages Thread */}
+              <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll p-3.5 space-y-3 select-text bg-[#FAFBFB]">
+                {messages.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8">
+                    <span className="size-11 rounded-full bg-[#E8F8F0] text-[#064E3B] flex items-center justify-center mb-2.5">
+                      <MessageSquare className="w-5 h-5" aria-hidden="true" />
+                    </span>
+                    <p className="text-[13.5px] font-bold text-[#1A202C]">
+                      Supervisor chat
+                    </p>
+                    <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed">
+                      Messages with Vikram Deshmukh regarding{' '}
+                      {incident.incidentCode} will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  messages.map((msg) =>
+                    msg.sender === 'supervisor' ? (
+                      <div
+                        key={msg.id}
+                        className="sv-msg-enter flex flex-col items-start text-left"
+                      >
+                        <div className="w-full rounded-[12px] rounded-tl-[4px] border border-[#C6ECD9] bg-white px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#1A202C] shadow-2xs">
+                          {msg.text}
+                        </div>
+                        <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                          {msg.timestamp}
+                        </span>
+                      </div>
+                    ) : (
+                      <div
+                        key={msg.id}
+                        className="sv-msg-enter flex flex-col items-end text-left"
+                      >
+                        <div className="max-w-[90%] rounded-[12px] rounded-tr-[4px] bg-[#064E3B] text-white px-3 py-2 text-[12.5px] leading-[1.45] shadow-2xs">
+                          {msg.text}
+                        </div>
+                        <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                          {msg.timestamp}
+                        </span>
+                      </div>
+                    )
+                  )
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Quick Replies + Composer */}
+              <div className="p-3 bg-white border-t border-[#E8ECE9] shrink-0 space-y-2">
+                {messages.some((m) => m.sender === 'supervisor') && (
+                  <div className="sv-msg-enter flex flex-wrap gap-1.5">
+                    {['Calling 112 now', 'Contacting family', 'False alarm'].map(
+                      (quickText) => (
+                        <button
+                          key={quickText}
+                          type="button"
+                          onClick={() => handleSendMessage(quickText)}
+                          className="h-6.5 px-2.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] hover:bg-[#E8F8F0] hover:border-[#11895E]/40 text-[11px] font-semibold text-[#064E3B] transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          {quickText}
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }}
+                  className="flex items-center gap-1.5"
+                >
+                  <input
+                    type="text"
+                    value={draftMessage}
+                    onChange={(e) => setDraftMessage(e.target.value)}
+                    placeholder="Message Vikram Deshmukh..."
+                    aria-label="Message supervisor"
+                    className="flex-1 min-w-0 h-9 px-3.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] text-[12.5px] text-[#1A202C] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#11895E] focus:bg-white transition-colors"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!draftMessage.trim()}
+                    aria-label="Send message"
+                    className="size-9 rounded-full bg-[#064E3B] hover:bg-[#053E2F] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  >
+                    <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </form>
+              </div>
+            </section>
+          </div>
         </div>
       ) : (
         /* Design v2: Alert Banner + Unified Member/Map/Contacts Card (Left) + Calling Card (Right) */
@@ -1822,8 +2177,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         </div>
       )}
 
-      {/* Floating Bottom-Right Supervisor Chat Drawer */}
-      {chatOpen && (
+      {/* Floating Bottom-Right Supervisor Chat Drawer (hidden on Design v4 where Chat is Card 4) */}
+      {designVersion !== 'v4' && chatOpen && (
         <section
           aria-label="Supervisor Chat"
           className="fixed bottom-[78px] right-4 sm:right-6 z-50 w-[calc(100vw-32px)] sm:w-[360px] h-[430px] bg-white rounded-[16px] border border-[#DCE5E0] shadow-[0_24px_48px_-12px_rgba(15,23,42,0.24)] flex flex-col overflow-hidden"
@@ -1947,37 +2302,39 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         </section>
       )}
 
-      {/* Bottom-Right Floating Supervisor Pill Launcher (Matches Reference Layout) */}
-      <button
-        type="button"
-        onClick={() => setChatOpen((prev) => !prev)}
-        aria-expanded={chatOpen}
-        aria-label="Toggle supervisor chat with Vikram Deshmukh"
-        className={`fixed bottom-4 right-4 sm:right-6 z-50 h-[52px] pl-2 pr-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex items-center gap-3 transition-all cursor-pointer ${
-          isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
-        }`}
-      >
-        <span className="relative size-9 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12.5px] flex items-center justify-center shrink-0">
-          VD
-          {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#064E3B]">
-              {unreadCount}
+      {/* Bottom-Right Floating Supervisor Pill Launcher (hidden on Design v4 where Chat is Card 4) */}
+      {designVersion !== 'v4' && (
+        <button
+          type="button"
+          onClick={() => setChatOpen((prev) => !prev)}
+          aria-expanded={chatOpen}
+          aria-label="Toggle supervisor chat with Vikram Deshmukh"
+          className={`fixed bottom-4 right-4 sm:right-6 z-50 h-[52px] pl-2 pr-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex items-center gap-3 transition-all cursor-pointer ${
+            isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
+          }`}
+        >
+          <span className="relative size-9 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12.5px] flex items-center justify-center shrink-0">
+            VD
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#064E3B]">
+                {unreadCount}
+              </span>
+            )}
+          </span>
+          <span className="text-left leading-tight">
+            <span className="block text-[13.5px] font-bold text-white whitespace-nowrap">
+              Vikram Deshmukh
             </span>
-          )}
-        </span>
-        <span className="text-left leading-tight">
-          <span className="block text-[13.5px] font-bold text-white whitespace-nowrap">
-            Vikram Deshmukh
+            <span className="block text-[11.5px] font-medium text-white/80 whitespace-nowrap mt-0.5">
+              {unreadCount > 0
+                ? 'New supervisor message'
+                : chatOpen
+                ? 'Tap to close chat'
+                : 'Tap to open the chat'}
+            </span>
           </span>
-          <span className="block text-[11.5px] font-medium text-white/80 whitespace-nowrap mt-0.5">
-            {unreadCount > 0
-              ? 'New supervisor message'
-              : chatOpen
-              ? 'Tap to close chat'
-              : 'Tap to open the chat'}
-          </span>
-        </span>
-      </button>
+        </button>
+      )}
 
       {/* Prefilled Emergency Call Log Modal */}
       <LogEmergencyCallModal
