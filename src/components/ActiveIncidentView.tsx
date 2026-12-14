@@ -15,6 +15,7 @@ import {
   PhoneOff,
   PhoneOutgoing,
   Send,
+  Share2,
   Smartphone,
   Watch,
   X,
@@ -983,24 +984,21 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     <button
                       type="button"
                       onClick={handleShareLocation}
-                      className="h-8.5 px-3 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#1A202C] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      title={
+                        locationCopied ? 'Location copied' : 'Share location'
+                      }
+                      aria-label={
+                        locationCopied ? 'Location copied' : 'Share location'
+                      }
+                      className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       {locationCopied ? (
-                        <>
-                          <Check
-                            className="w-3.5 h-3.5 text-[#11895E]"
-                            aria-hidden="true"
-                          />
-                          <span className="text-[#0D6E4B]">Copied</span>
-                        </>
+                        <Check
+                          className="w-4 h-4 text-[#11895E]"
+                          aria-hidden="true"
+                        />
                       ) : (
-                        <>
-                          <Send
-                            className="w-3.5 h-3.5 text-[#475569]"
-                            aria-hidden="true"
-                          />
-                          <span>Share location</span>
-                        </>
+                        <Share2 className="w-4 h-4" aria-hidden="true" />
                       )}
                     </button>
                   </div>
@@ -1918,53 +1916,55 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           </section>
         </div>
       ) : designVersion === 'v4' ? (
-        /* Design v4: 4-Card Layout (Person & Device Details | Live Map | Updated Calling Card | Supervisor Chat) */
+        /* Design v4: 4-Card Layout with 18% / 30% / 34% / 18% Column Proportions (Person & Device Details | Location | Incident Management | Supervisor Chat) */
         <div className="flex flex-col gap-3.5">
           {alertBannerSection}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[270px_minmax(0,1fr)_minmax(0,1.08fr)_295px] 2xl:grid-cols-[295px_minmax(0,1fr)_minmax(0,1.12fr)_320px] gap-4 items-stretch">
-            {/* Card 1: Person & Device Details + Emergency Contacts */}
-            <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-4 sm:p-5 shadow-2xs flex flex-col min-w-0 text-left">
-              <h2 className="text-[16px] font-bold text-[#1A202C]">
-                Person &amp; device details
-              </h2>
-
-              <div className="mt-4 flex items-center gap-3 min-w-0">
-                <div className="size-11 rounded-full bg-[#E8F8F0] border border-[#CBEAD9] text-[#064E3B] font-bold text-[14px] flex items-center justify-center shrink-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,18fr)_minmax(0,30fr)_minmax(0,34fr)_minmax(0,18fr)] gap-4 items-stretch">
+            {/* Card 1 (18%): Member & Device Details + Emergency Contacts */}
+            <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-4 shadow-2xs flex flex-col min-w-0 text-left">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="size-12 rounded-full border-2 border-[#10B981] bg-[#E8F8F0] text-[#064E3B] font-bold text-[15px] flex items-center justify-center shrink-0">
                   {getInitials(incident.parentName)}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[17px] font-bold text-[#1A202C] leading-tight truncate">
+                  <p className="text-[21px] font-bold text-[#1A202C] leading-tight truncate">
                     {incident.parentName}
                   </p>
-                  <p className="text-[13.5px] font-medium text-[#64748B] leading-tight mt-0.5 truncate">
-                    {incident.gender} · {incident.age} years
+                  <p className="text-[14.5px] font-medium text-[#64748B] leading-tight mt-0.5 truncate">
+                    {incident.gender} · {incident.age} Years
                   </p>
                 </div>
               </div>
 
-              <dl className="mt-4 divide-y divide-[#F0F2F1] text-[13.5px]">
+              <dl className="mt-4 divide-y divide-[#F0F2F1]">
                 <div className="py-2 flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] font-medium">Phone</dt>
-                  <dd className="font-semibold text-[#1A202C] tabular-nums">
+                  <dt className="text-[13px] text-[#64748B] font-medium shrink-0">
+                    Phone
+                  </dt>
+                  <dd className="text-[14.5px] font-bold text-[#1A202C] tabular-nums truncate">
                     {incident.parentPhone}
                   </dd>
                 </div>
                 <div className="py-2 flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] font-medium">Device ID</dt>
-                  <dd className="font-semibold text-[#1A202C] tabular-nums">
+                  <dt className="text-[13px] text-[#64748B] font-medium shrink-0">
+                    Device ID
+                  </dt>
+                  <dd className="text-[14.5px] font-bold text-[#1A202C] tabular-nums truncate">
                     {incident.deviceId}
                   </dd>
                 </div>
                 <div className="py-2 flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] font-medium">Status</dt>
+                  <dt className="text-[13px] text-[#64748B] font-medium shrink-0">
+                    Status
+                  </dt>
                   <dd
-                    className={`inline-flex items-center gap-1.5 font-semibold ${
+                    className={`text-[14.5px] inline-flex items-center gap-1.5 font-bold whitespace-nowrap ${
                       isOffline ? 'text-[#B52217]' : 'text-[#11895E]'
                     }`}
                   >
                     <span
-                      className={`size-2 rounded-full ${
+                      className={`size-2.5 rounded-full ${
                         isOffline ? 'bg-[#D62E2E]' : 'bg-[#10B981]'
                       }`}
                     />
@@ -1972,14 +1972,22 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   </dd>
                 </div>
                 <div className="py-2 flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] font-medium">Battery</dt>
-                  <dd className="font-semibold text-[#1A202C] tabular-nums">
+                  <dt className="text-[13px] text-[#64748B] font-medium shrink-0">
+                    Battery
+                  </dt>
+                  <dd className="text-[14.5px] inline-flex items-center gap-1 font-bold text-[#1A202C] tabular-nums whitespace-nowrap">
+                    <BatteryMedium
+                      className="w-4 h-4 text-[#0D6E4B]"
+                      aria-hidden="true"
+                    />
                     {incident.battery}%
                   </dd>
                 </div>
                 <div className="py-2 flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] font-medium">Last updated</dt>
-                  <dd className="font-semibold text-[#1A202C] tabular-nums">
+                  <dt className="text-[13px] text-[#64748B] font-medium shrink-0">
+                    Last seen
+                  </dt>
+                  <dd className="text-[14.5px] font-bold text-[#1A202C] tabular-nums truncate">
                     {incident.lastUpdated}
                   </dd>
                 </div>
@@ -1988,39 +1996,49 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               {/* Emergency Contacts List */}
               <div className="mt-4 pt-3.5 border-t border-[#F0F2F1] flex-1 flex flex-col">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <span className="text-[15.5px] font-bold text-[#1A202C] truncate">
                     Emergency contacts
                   </span>
-                  <span className="text-[11.5px] font-semibold text-[#0D6E4B]">
-                    {emergencyContacts.length} contacts
+                  <span className="text-[12.5px] font-bold text-[#0D6E4B] bg-[#E8F8F0] px-2.5 py-0.5 rounded-full shrink-0">
+                    {emergencyContacts.length}
                   </span>
                 </div>
                 <div className="mt-2.5 flex-1 flex flex-col gap-2">
                   {emergencyContacts.map((contact, idx) => (
                     <div
                       key={`${contact.phone}-${idx}`}
-                      className="flex-1 rounded-[10px] border border-[#E8ECE9] bg-[#F8FAF9] hover:bg-[#F1F5F3] px-3 py-2 flex items-center justify-between gap-2 transition-colors"
+                      className="flex-1 rounded-[12px] border border-[#E8ECE9] bg-white hover:bg-[#F8FAFC] px-3 py-2.5 flex items-center justify-between gap-2.5 transition-colors"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="size-8 rounded-full bg-[#E8F8F0] text-[#0D6E4B] font-bold text-[11.5px] flex items-center justify-center shrink-0">
+                        <div className="size-9 rounded-full bg-[#E8F8F0] text-[#0D6E4B] font-bold text-[12.5px] flex items-center justify-center shrink-0">
                           {getInitials(contact.name)}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[13.5px] font-bold text-[#1A202C] truncate leading-tight">
+                          <p
+                            className="text-[14px] font-bold text-[#1A202C] truncate leading-tight"
+                            title={contact.name}
+                          >
                             {contact.name}
                           </p>
-                          <p className="text-[12px] font-medium text-[#64748B] tabular-nums truncate leading-tight mt-0.5">
+                          <p
+                            className="text-[12px] font-medium text-[#64748B] tabular-nums truncate leading-tight mt-0.5"
+                            title={`${contact.relation} · ${contact.phone}`}
+                          >
                             {contact.relation} · {contact.phone}
                           </p>
                         </div>
                       </div>
+
                       <a
                         href={`tel:${contact.phone}`}
-                        className="size-7.5 rounded-full bg-white hover:bg-[#E8F8F0] border border-[#DCE5E0] text-[#0D6E4B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                        className="size-8.5 rounded-full bg-white hover:bg-[#E8F8F0] border border-[#DCE5E0] text-[#0D6E4B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                         title={`Call ${contact.name}`}
                         aria-label={`Call ${contact.name}`}
                       >
-                        <Phone className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
+                        <Phone
+                          className="w-3.5 h-3.5 stroke-[2]"
+                          aria-hidden="true"
+                        />
                       </a>
                     </div>
                   ))}
@@ -2028,50 +2046,52 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               </div>
             </section>
 
-            {/* Card 2: Dedicated Live Location Map Card */}
+            {/* Card 2 (30%): Dedicated Live Location Map Card */}
             <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-4 sm:p-5 shadow-2xs flex flex-col min-w-0 min-h-[480px]">
               {liveMapPanel}
             </section>
 
-            {/* Card 3: Calling Card (Today's Updated Call Card) */}
+            {/* Card 3 (34%): Incident Management / Calling Card */}
             <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-4 sm:p-5 shadow-2xs flex flex-col items-center justify-between text-center min-h-[580px] min-w-0">
               {callingCardContent}
             </section>
 
-            {/* Card 4: Supervisor Chat Card */}
+            {/* Card 4 (18%): Supervisor Chat Card */}
             <section
               aria-label="Supervisor Chat"
               className="bg-white border border-[#E8E8E8] rounded-[14px] shadow-2xs flex flex-col min-w-0 overflow-hidden min-h-[580px]"
             >
               {/* Chat Header */}
-              <div className="px-4 py-3.5 bg-[#064E3B] text-white flex items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="size-9 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12.5px] flex items-center justify-center shrink-0">
+              <div className="px-3.5 py-3 bg-[#064E3B] text-white flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="size-8.5 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12px] flex items-center justify-center shrink-0">
                     VD
                   </div>
                   <div className="min-w-0 text-left">
-                    <h2 className="text-[14.5px] font-bold leading-tight truncate">
+                    <h2 className="text-[13.5px] font-bold leading-tight truncate">
                       Vikram Deshmukh
                     </h2>
-                    <p className="text-[11.5px] text-white/85 leading-tight mt-0.5 inline-flex items-center gap-1.5 truncate">
+                    <p className="text-[11px] text-white/85 leading-tight mt-0.5 inline-flex items-center gap-1.5 truncate">
                       <span className="size-1.5 rounded-full bg-[#34D399] shrink-0" />
-                      <span>Supervisor · {incident.incidentCode}</span>
+                      <span className="truncate">
+                        Supervisor · {incident.incidentCode}
+                      </span>
                     </p>
                   </div>
                 </div>
               </div>
 
               {/* Messages Thread */}
-              <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll p-3.5 space-y-3 select-text bg-[#FAFBFB]">
+              <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll p-3 space-y-2.5 select-text bg-[#FAFBFB]">
                 {messages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8">
-                    <span className="size-11 rounded-full bg-[#E8F8F0] text-[#064E3B] flex items-center justify-center mb-2.5">
-                      <MessageSquare className="w-5 h-5" aria-hidden="true" />
+                  <div className="h-full flex flex-col items-center justify-center text-center px-3 py-8">
+                    <span className="size-10 rounded-full bg-[#E8F8F0] text-[#064E3B] flex items-center justify-center mb-2">
+                      <MessageSquare className="w-4.5 h-4.5" aria-hidden="true" />
                     </span>
-                    <p className="text-[13.5px] font-bold text-[#1A202C]">
+                    <p className="text-[13px] font-bold text-[#1A202C]">
                       Supervisor chat
                     </p>
-                    <p className="text-[12px] text-[#64748B] mt-1 leading-relaxed">
+                    <p className="text-[11.5px] text-[#64748B] mt-1 leading-relaxed">
                       Messages with Vikram Deshmukh regarding{' '}
                       {incident.incidentCode} will appear here.
                     </p>
@@ -2083,10 +2103,10 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                         key={msg.id}
                         className="sv-msg-enter flex flex-col items-start text-left"
                       >
-                        <div className="w-full rounded-[12px] rounded-tl-[4px] border border-[#C6ECD9] bg-white px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#1A202C] shadow-2xs">
+                        <div className="w-full rounded-[12px] rounded-tl-[4px] border border-[#C6ECD9] bg-white px-2.5 py-2 text-[12px] leading-[1.45] text-[#1A202C] shadow-2xs">
                           {msg.text}
                         </div>
-                        <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                        <span className="mt-1 text-[10.5px] text-[#64748B] tabular-nums">
                           {msg.timestamp}
                         </span>
                       </div>
@@ -2095,10 +2115,10 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                         key={msg.id}
                         className="sv-msg-enter flex flex-col items-end text-left"
                       >
-                        <div className="max-w-[90%] rounded-[12px] rounded-tr-[4px] bg-[#064E3B] text-white px-3 py-2 text-[12.5px] leading-[1.45] shadow-2xs">
+                        <div className="max-w-[92%] rounded-[12px] rounded-tr-[4px] bg-[#064E3B] text-white px-2.5 py-2 text-[12px] leading-[1.45] shadow-2xs">
                           {msg.text}
                         </div>
-                        <span className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                        <span className="mt-1 text-[10.5px] text-[#64748B] tabular-nums">
                           {msg.timestamp}
                         </span>
                       </div>
@@ -2109,16 +2129,16 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               </div>
 
               {/* Quick Replies + Composer */}
-              <div className="p-3 bg-white border-t border-[#E8ECE9] shrink-0 space-y-2">
+              <div className="p-2.5 bg-white border-t border-[#E8ECE9] shrink-0 space-y-2">
                 {messages.some((m) => m.sender === 'supervisor') && (
-                  <div className="sv-msg-enter flex flex-wrap gap-1.5">
+                  <div className="sv-msg-enter flex flex-wrap gap-1">
                     {['Calling 112 now', 'Contacting family', 'False alarm'].map(
                       (quickText) => (
                         <button
                           key={quickText}
                           type="button"
                           onClick={() => handleSendMessage(quickText)}
-                          className="h-6.5 px-2.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] hover:bg-[#E8F8F0] hover:border-[#11895E]/40 text-[11px] font-semibold text-[#064E3B] transition-colors cursor-pointer whitespace-nowrap"
+                          className="h-6 px-2 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] hover:bg-[#E8F8F0] hover:border-[#11895E]/40 text-[10.5px] font-semibold text-[#064E3B] transition-colors cursor-pointer whitespace-nowrap"
                         >
                           {quickText}
                         </button>
@@ -2138,15 +2158,15 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     type="text"
                     value={draftMessage}
                     onChange={(e) => setDraftMessage(e.target.value)}
-                    placeholder="Message Vikram Deshmukh..."
+                    placeholder="Message..."
                     aria-label="Message supervisor"
-                    className="flex-1 min-w-0 h-9 px-3.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] text-[12.5px] text-[#1A202C] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#11895E] focus:bg-white transition-colors"
+                    className="flex-1 min-w-0 h-8.5 px-3 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] text-[12px] text-[#1A202C] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#11895E] focus:bg-white transition-colors"
                   />
                   <button
                     type="submit"
                     disabled={!draftMessage.trim()}
                     aria-label="Send message"
-                    className="size-9 rounded-full bg-[#064E3B] hover:bg-[#053E2F] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    className="size-8.5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
