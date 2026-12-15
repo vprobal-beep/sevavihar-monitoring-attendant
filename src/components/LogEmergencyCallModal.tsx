@@ -6,6 +6,7 @@ export interface EmergencyCallLogEntry {
   time: string;
   callReference: string;
   summary: string;
+  isFalsePositive: boolean;
   savedAtLabel: string;
 }
 
@@ -16,11 +17,13 @@ interface LogEmergencyCallModalProps {
   initialTime: string;
   initialCallReference: string;
   initialSummary: string;
+  initialIsFalsePositive?: boolean;
   onClose: () => void;
   onSave: (entry: Omit<EmergencyCallLogEntry, 'savedAtLabel'>) => void;
 }
 
 const MAX_CHARS = 1000;
+const hasFalseAlarmText = (text: string) => /\bfalse\s+alarm\b/i.test(text);
 
 export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
   isOpen,
@@ -29,6 +32,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
   initialTime,
   initialCallReference,
   initialSummary,
+  initialIsFalsePositive = false,
   onClose,
   onSave,
 }) => {
@@ -36,6 +40,9 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
   const [time, setTime] = useState(initialTime);
   const [callReference, setCallReference] = useState(initialCallReference);
   const [summary, setSummary] = useState(initialSummary.slice(0, MAX_CHARS));
+  const [isFalsePositive, setIsFalsePositive] = useState(
+    initialIsFalsePositive || hasFalseAlarmText(initialSummary)
+  );
 
   useEffect(() => {
     if (isOpen) {
@@ -43,8 +50,18 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
       setTime(initialTime);
       setCallReference(initialCallReference);
       setSummary(initialSummary.slice(0, MAX_CHARS));
+      setIsFalsePositive(
+        initialIsFalsePositive || hasFalseAlarmText(initialSummary)
+      );
     }
-  }, [isOpen, initialDate, initialTime, initialCallReference, initialSummary]);
+  }, [
+    isOpen,
+    initialDate,
+    initialTime,
+    initialCallReference,
+    initialSummary,
+    initialIsFalsePositive,
+  ]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -69,6 +86,7 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
       time: time.trim(),
       callReference: callReference.trim(),
       summary: summary.trim(),
+      isFalsePositive,
     });
   };
 
@@ -179,7 +197,13 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
                 rows={5}
                 maxLength={MAX_CHARS}
                 value={summary}
-                onChange={(e) => setSummary(e.target.value.slice(0, MAX_CHARS))}
+                onChange={(e) => {
+                  const nextSummary = e.target.value.slice(0, MAX_CHARS);
+                  setSummary(nextSummary);
+                  if (hasFalseAlarmText(nextSummary)) {
+                    setIsFalsePositive(true);
+                  }
+                }}
                 placeholder="Enter situation updates (e.g., current condition, actions taken, observations...)"
                 className="w-full rounded-[12px] bg-transparent px-3.5 pt-3 pb-8 text-[15px] leading-[1.55] text-[#1A202C] placeholder:text-[#94A3B8] resize-none focus:outline-none"
               />
@@ -188,6 +212,23 @@ export const LogEmergencyCallModal: React.FC<LogEmergencyCallModalProps> = ({
               </span>
             </div>
           </div>
+
+          {/* Mark Incident as False Positive */}
+          <label
+            htmlFor="call-log-false-positive"
+            className="inline-flex items-center gap-2.5 cursor-pointer"
+          >
+            <input
+              id="call-log-false-positive"
+              type="checkbox"
+              checked={isFalsePositive}
+              onChange={(e) => setIsFalsePositive(e.target.checked)}
+              className="size-4 rounded border-[#CBD5E1] accent-[#064E3B] cursor-pointer shrink-0"
+            />
+            <span className="text-[14.5px] font-medium text-[#1A202C] leading-5">
+              Mark incident as false positive
+            </span>
+          </label>
 
           {/* Save CTA */}
           <div className="pt-1">

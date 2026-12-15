@@ -340,6 +340,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           time: formatTimeInput(now),
           callReference: `${incident.incidentCode} · ${incident.parentName} · ${channelTitle} (${formatMMSS(durationSec)})`,
           summary: defaultSummary,
+          isFalsePositive: /\bfalse\s+alarm\b/i.test(defaultSummary),
           savedAtLabel: nowLabel,
         };
       });
@@ -1753,6 +1754,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                         <span>
                           {hasEditedCallLog ? 'Call log saved' : 'Call log ready'}
                         </span>
+                        {savedCallLog.isFalsePositive && (
+                          <span className="ml-1 rounded-md bg-[#FEF3C7] border border-[#FDE68A] px-1.5 py-0.5 text-[11px] font-semibold text-[#B45309] leading-none">
+                            False positive
+                          </span>
+                        )}
                       </span>
                       <span
                         className={`text-[12px] tabular-nums ${
@@ -2434,6 +2440,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           savedCallLog?.summary ??
           `Incident ${incident.incidentCode} — ${incident.alertType} (${incident.severity}) for ${incident.parentName} (${incident.gender}, ${incident.age} years) at ${incident.lastLocation}. Wearable (${incident.deviceId}) and registered mobile (${incident.parentPhone}) did not connect. Escalated to Emergency Services — 112; dispatch call completed (duration ${formatMMSS(callElapsedSec)}) and incident details relayed.`
         }
+        initialIsFalsePositive={savedCallLog?.isFalsePositive ?? false}
         onClose={() => setLogModalOpen(false)}
         onSave={handleSaveCallLog}
       />
