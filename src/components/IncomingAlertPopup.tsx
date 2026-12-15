@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Clock } from 'lucide-react';
+import React from 'react';
+import { AlertTriangle } from 'lucide-react';
 
 export interface IncomingAlertData {
   id: string;
@@ -24,46 +24,18 @@ function getInitials(name: string): string {
   return name.slice(0, 2).toUpperCase() || 'U';
 }
 
-const COUNTDOWN_SECONDS = 15;
-
 interface IncomingAlertPopupProps {
   alert: IncomingAlertData;
   onDecline: () => void;
   onAccept: () => void;
-  onTimeout: () => void;
 }
 
 export const IncomingAlertPopup: React.FC<IncomingAlertPopupProps> = ({
   alert,
   onDecline,
   onAccept,
-  onTimeout,
 }) => {
-  const [secondsLeft, setSecondsLeft] = useState<number>(COUNTDOWN_SECONDS);
   const isOffline = alert.deviceStatus === 'Offline';
-
-  useEffect(() => {
-    setSecondsLeft(COUNTDOWN_SECONDS);
-  }, [alert.id]);
-
-  useEffect(() => {
-    if (secondsLeft <= 0) {
-      onTimeout();
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      setSecondsLeft((prev) => prev - 1);
-    }, 1000);
-
-    return () => window.clearTimeout(timer);
-  }, [secondsLeft, onTimeout]);
-
-  const progressPct = Math.max(
-    0,
-    Math.min(100, (secondsLeft / COUNTDOWN_SECONDS) * 100)
-  );
-  const isUrgent = secondsLeft <= 5;
 
   return (
     <div
@@ -81,14 +53,6 @@ export const IncomingAlertPopup: React.FC<IncomingAlertPopupProps> = ({
           >
             Incoming Emergency Alert
           </h2>
-          <span
-            className={`inline-flex items-center gap-1.5 text-[14px] font-bold tabular-nums ${
-              isUrgent ? 'text-[#DC2626]' : 'text-[#64748B]'
-            }`}
-          >
-            <Clock className="w-4 h-4" aria-hidden="true" />
-            {secondsLeft}s
-          </span>
         </div>
 
         {/* Senior Identity */}
@@ -168,34 +132,6 @@ export const IncomingAlertPopup: React.FC<IncomingAlertPopupProps> = ({
             </dd>
           </div>
         </dl>
-
-        {/* 20-Second Reassignment Countdown */}
-        <div
-          role="timer"
-          aria-live="polite"
-          className="mt-2 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5"
-        >
-          <div className="flex items-center justify-between gap-2 text-[14.5px]">
-            <span className="font-medium text-[#475569]">
-              Moving to next attendant
-            </span>
-            <span
-              className={`font-bold tabular-nums ${
-                isUrgent ? 'text-[#DC2626]' : 'text-[#064E3B]'
-              }`}
-            >
-              {secondsLeft}s
-            </span>
-          </div>
-          <div className="mt-2 h-[5px] w-full rounded-full bg-[#E2E8F0] overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-1000 ease-linear ${
-                isUrgent ? 'bg-[#EF4444]' : 'bg-[#11895E]'
-              }`}
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
 
         {/* Action Buttons */}
         <div className="mt-4 grid grid-cols-2 gap-3">

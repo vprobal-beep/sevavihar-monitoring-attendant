@@ -142,6 +142,36 @@ const DEMO_INSTANCES: DemoInstanceConfig[] = [
           { name: 'Dr. Kavitha Rao', relation: 'Physician', phone: '+91 98452 60918' },
         ],
       },
+      {
+        id: 'ALT-09841',
+        incidentCode: 'INC-1046',
+        flowType: 'wearable-answered',
+        parentName: 'Raghavendra Rao',
+        gender: 'Male',
+        age: 76,
+        parentPhone: '+91 98490 31452',
+        alertType: 'SOS',
+        statusLabel: 'New alert',
+        timeAgoLabel: 'Just now',
+        severity: 'Critical',
+        deviceId: 'SV-WR-4412',
+        deviceStatus: 'Online',
+        lastLocation: 'Banjara Hills, Hyderabad',
+        fullAddress: 'Road No. 12, Banjara Hills, Hyderabad, Telangana 500034',
+        coordinates: '17.4126° N, 78.4398° E',
+        battery: 73,
+        lastUpdated: '15s ago',
+        emergencyContact: {
+          name: 'Prashanth Rao',
+          phone: '+91 98491 77204',
+        },
+        emergencyContacts: [
+          { name: 'Prashanth Rao', relation: 'Son', phone: '+91 98491 77204' },
+          { name: 'Lakshmi Devi', relation: 'Wife', phone: '+91 98490 55109' },
+          { name: 'Srinivas Rao', relation: 'Brother', phone: '+91 98480 41290' },
+          { name: 'Dr. Madhavi Nair', relation: 'Physician', phone: '+91 98492 88310' },
+        ],
+      },
     ],
   },
   {
@@ -180,9 +210,47 @@ const DEMO_INSTANCES: DemoInstanceConfig[] = [
           { name: 'Dr. Rajiv Malhotra', relation: 'Physician', phone: '+91 98111 20845' },
         ],
       },
+      {
+        id: 'ALT-09842',
+        incidentCode: 'INC-1047',
+        flowType: 'mobile-answered',
+        parentName: 'Savita Deshpande',
+        gender: 'Female',
+        age: 74,
+        parentPhone: '+91 98220 67143',
+        alertType: 'Fall Detected',
+        statusLabel: 'New alert',
+        timeAgoLabel: 'Just now',
+        severity: 'Critical',
+        deviceId: 'SV-PD-2294',
+        deviceStatus: 'Online',
+        lastLocation: 'Kothrud, Pune',
+        fullAddress: 'Plot 18, Dahanukar Colony, Kothrud, Pune, Maharashtra 411038',
+        coordinates: '18.5018° N, 73.8124° E',
+        battery: 58,
+        lastUpdated: '25s ago',
+        emergencyContact: {
+          name: 'Nikhil Deshpande',
+          phone: '+91 98221 44098',
+        },
+        emergencyContacts: [
+          { name: 'Nikhil Deshpande', relation: 'Son', phone: '+91 98221 44098' },
+          { name: 'Aditi Kulkarni', relation: 'Daughter', phone: '+91 98220 90812' },
+          { name: 'Prakash Joshi', relation: 'Neighbor', phone: '+91 98223 11904' },
+          { name: 'Dr. Sameer Gokhale', relation: 'Physician', phone: '+91 98224 55320' },
+        ],
+      },
     ],
   },
 ];
+
+const DECLINE_REASONS = [
+  'Handling another emergency',
+  'Taking a scheduled break',
+  'Ending shift',
+  'Technical / audio issue',
+  'Other',
+] as const;
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString('en-US', {
@@ -214,6 +282,9 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
   const [sessionDeclinedDelta, setSessionDeclinedDelta] = useState(0);
   const [sessionResolvedDelta, setSessionResolvedDelta] = useState(0);
   const [isInstanceSwitchPending, setIsInstanceSwitchPending] = useState(false);
+  const [showDeclineReasonPrompt, setShowDeclineReasonPrompt] = useState(false);
+  const [selectedDeclineReason, setSelectedDeclineReason] = useState<string>('');
+  const [customDeclineReason, setCustomDeclineReason] = useState<string>('');
 
   const activeInstance =
     DEMO_INSTANCES.find((inst) => inst.id === activeInstanceId) ??
@@ -244,7 +315,9 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
 
   // Automatically show the next incoming emergency alert while connected and Available
   useEffect(() => {
-    if (!isConnected || !isAvailable || incomingAlert || acceptedIncident) return;
+    if (!isConnected || !isAvailable || incomingAlert || acceptedIncident) {
+      return;
+    }
 
     const delayMs = isInstanceSwitchPending
       ? 1000
@@ -279,6 +352,9 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
       setActiveInstanceId(instanceId);
       setAcceptedIncident(null);
       setIncomingAlert(null);
+      setShowDeclineReasonPrompt(false);
+      setSelectedDeclineReason('');
+      setCustomDeclineReason('');
       setIsAvailable(true);
       setAlertIndex(0);
       setIsInstanceSwitchPending(true);
@@ -289,6 +365,9 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
   const handleAvailabilityChange = useCallback(
     (available: boolean) => {
       setIsAvailable(available);
+      setShowDeclineReasonPrompt(false);
+      setSelectedDeclineReason('');
+      setCustomDeclineReason('');
       if (!available) {
         setIncomingAlert(null);
         showNotice('Status set to Not Available. Incoming alerts stopped.');
@@ -300,17 +379,35 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
   );
 
   const handleDecline = useCallback(() => {
-    setIncomingAlert(null);
-    setAlertIndex((i) => i + 1);
-    setSessionDeclinedDelta((d) => d + 1);
-    showNotice('Alert declined and routed to next attendant.');
-  }, [showNotice]);
+    setSelectedDeclineReason('');
+    setCustomDeclineReason('');
+    setShowDeclineReasonPrompt(true);
+  }, []);
 
-  const handleTimeout = useCallback(() => {
-    setIncomingAlert(null);
-    setAlertIndex((i) => i + 1);
-    showNotice('No response within 20s — moved to next attendant.');
-  }, [showNotice]);
+  const handleCancelDeclineReason = useCallback(() => {
+    setShowDeclineReasonPrompt(false);
+    setSelectedDeclineReason('');
+    setCustomDeclineReason('');
+  }, []);
+
+  const isDeclineReasonValid =
+    selectedDeclineReason.length > 0 &&
+    (selectedDeclineReason !== 'Other' || customDeclineReason.trim().length > 0);
+
+  const handleConfirmDeclineReason = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!isDeclineReasonValid) return;
+      setShowDeclineReasonPrompt(false);
+      setSelectedDeclineReason('');
+      setCustomDeclineReason('');
+      setIncomingAlert(null);
+      setAlertIndex((i) => i + 1);
+      setSessionDeclinedDelta((d) => d + 1);
+      showNotice('Alert declined.');
+    },
+    [isDeclineReasonValid, showNotice]
+  );
 
   const handleAccept = useCallback(() => {
     if (!incomingAlert) return;
@@ -465,13 +562,107 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
 
 
       {/* Incoming Emergency Alert Modal */}
-      {incomingAlert && !acceptedIncident && (
+      {incomingAlert && !acceptedIncident && !showDeclineReasonPrompt && (
         <IncomingAlertPopup
           alert={incomingAlert}
           onDecline={handleDecline}
           onAccept={handleAccept}
-          onTimeout={handleTimeout}
         />
+      )}
+
+      {/* Reason for Decline Modal */}
+      {incomingAlert && !acceptedIncident && showDeclineReasonPrompt && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="decline-reason-heading"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4"
+        >
+          <form
+            onSubmit={handleConfirmDeclineReason}
+            className="w-[404px] max-w-full rounded-[20px] bg-white shadow-[0px_24px_48px_-12px_rgba(0,0,0,0.32)] box-border flex flex-col p-5 text-left select-none"
+          >
+            <div className="pb-3.5 border-b border-[#EDF1EF]">
+              <h2
+                id="decline-reason-heading"
+                className="text-[18px] leading-6 font-semibold text-[#1A202C]"
+              >
+                Reason for decline
+              </h2>
+              <p className="mt-1 text-[13.5px] leading-5 text-[#64748B]">
+                Select a reason for declining {incomingAlert.parentName}&apos;s{' '}
+                {incomingAlert.alertType} alert.
+              </p>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2" role="radiogroup" aria-label="Reason for decline">
+              {DECLINE_REASONS.map((reason) => {
+                const isSelected = selectedDeclineReason === reason;
+                return (
+                  <button
+                    key={reason}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => setSelectedDeclineReason(reason)}
+                    className={`w-full rounded-[12px] border px-3.5 py-2.5 flex items-center gap-3 text-left text-[14.5px] font-medium transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'border-[#064E3B] bg-[#F0FDF4] text-[#064E3B]'
+                        : 'border-[#E2E8F0] bg-white text-[#1A202C] hover:bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <span
+                      className={`size-4 rounded-full border flex items-center justify-center shrink-0 ${
+                        isSelected
+                          ? 'border-[#064E3B]'
+                          : 'border-[#CBD5E1]'
+                      }`}
+                    >
+                      {isSelected && (
+                        <span className="size-2 rounded-full bg-[#064E3B]" />
+                      )}
+                    </span>
+                    <span>{reason}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedDeclineReason === 'Other' && (
+              <div className="mt-3">
+                <label htmlFor="custom-decline-reason" className="sr-only">
+                  Specify reason
+                </label>
+                <textarea
+                  id="custom-decline-reason"
+                  rows={3}
+                  autoFocus
+                  value={customDeclineReason}
+                  onChange={(e) => setCustomDeclineReason(e.target.value)}
+                  placeholder="Enter reason for declining..."
+                  className="w-full rounded-[12px] border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[14px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/15 resize-none select-text"
+                />
+              </div>
+            )}
+
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={handleCancelDeclineReason}
+                className="h-[44px] rounded-full border border-[#D8E0DC] bg-white text-[#1A202C] text-[15.5px] font-semibold hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!isDeclineReasonValid}
+                className="h-[44px] rounded-full bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-45 disabled:hover:bg-[#DC2626] disabled:cursor-not-allowed text-white text-[15.5px] font-semibold transition-colors cursor-pointer"
+              >
+                Confirm Decline
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Non-blocking status notice */}
