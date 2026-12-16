@@ -104,6 +104,14 @@ function formatShortTime(label: string): string {
   return label;
 }
 
+function formatCompactTime(date: Date): string {
+  return date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
 function formatMMSS(totalSeconds: number): string {
   const s = Math.max(0, totalSeconds);
   const mins = Math.floor(s / 60);
@@ -159,6 +167,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   const [phase, setPhase] = useState<CallPhase>('wearable');
   const [secondsLeft, setSecondsLeft] = useState(initialWearableSec);
   const [callElapsedSec, setCallElapsedSec] = useState(0);
+  const [callAnsweredAt, setCallAnsweredAt] = useState<Date | null>(null);
+  const [completedCallDurationSec, setCompletedCallDurationSec] = useState(0);
   const [callEndedAt, setCallEndedAt] = useState<Date | null>(null);
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [savedCallLog, setSavedCallLog] =
@@ -315,6 +325,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       const now = new Date();
       const nowLabel = formatClock(now);
       setPhase(endedPhase);
+      setCompletedCallDurationSec(durationSec);
       setCallEndedAt(now);
 
       const isEmergencyFlow = flowType === 'escalation-112';
@@ -382,6 +393,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       ) {
         setWearableOutcome('answered');
         setPhase('wearable-connected');
+        setCallAnsweredAt(new Date());
         setCallElapsedSec(0);
         return;
       }
@@ -394,6 +406,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       ) {
         setMobileOutcome('answered');
         setPhase('mobile-connected');
+        setCallAnsweredAt(new Date());
         setCallElapsedSec(0);
         return;
       }
@@ -417,6 +430,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       } else if (phase === 'emergency-dialing') {
         setEmergencyOutcome('connected');
         setPhase('emergency-connected');
+        setCallAnsweredAt(new Date());
         setCallElapsedSec(0);
       }
     }, 1000);
@@ -966,73 +980,148 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
 
-                {/* Bottom-Right Map Zoom Controls */}
-                <div className="absolute right-2.5 bottom-[88px] z-10 flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setInlineMapZoom((z) =>
-                        Math.min(1.8, +(z + 0.2).toFixed(2))
-                      )
-                    }
-                    className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] border-b border-[#E2E8F0] cursor-pointer"
-                    title="Zoom In"
-                    aria-label="Zoom in"
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setInlineMapZoom((z) =>
-                        Math.max(1, +(z - 0.2).toFixed(2))
-                      )
-                    }
-                    className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] cursor-pointer"
-                    title="Zoom Out"
-                    aria-label="Zoom out"
-                  >
-                    −
-                  </button>
-                </div>
+                {designVersion === 'v4' ? (
+                  /* Design v4: Bottom-anchored flex column keeps zoom controls clear above auto-height full-address card */
+                  <div className="absolute bottom-2.5 inset-x-2.5 z-10 flex flex-col items-end gap-2 pointer-events-none">
+                    {/* Map Zoom Controls */}
+                    <div className="pointer-events-auto flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInlineMapZoom((z) =>
+                            Math.min(1.8, +(z + 0.2).toFixed(2))
+                          )
+                        }
+                        className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] border-b border-[#E2E8F0] cursor-pointer"
+                        title="Zoom In"
+                        aria-label="Zoom in"
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInlineMapZoom((z) =>
+                            Math.max(1, +(z - 0.2).toFixed(2))
+                          )
+                        }
+                        className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] cursor-pointer"
+                        title="Zoom Out"
+                        aria-label="Zoom out"
+                      >
+                        −
+                      </button>
+                    </div>
 
-                {/* Floating Bottom Address & Share Overlay Card */}
-                <div className="absolute bottom-2.5 inset-x-2.5 z-10 bg-white/95 backdrop-blur-xs rounded-[10px] border border-[#E2E8F0] px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-left">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[14px] font-bold text-[#1A202C] leading-snug truncate">
-                      {displayAddress}
-                    </p>
-                    <p className="text-[12.5px] font-medium text-[#64748B] mt-0.5 tabular-nums truncate">
-                      {displayCoords} · Source: GPS
-                    </p>
-                  </div>
+                    {/* Full-Address & Share Overlay Card (wraps naturally without truncation) */}
+                    <div className="w-full pointer-events-auto bg-white/95 backdrop-blur-xs rounded-[10px] border border-[#E2E8F0] px-3.5 py-2.5 shadow-sm flex items-start justify-between gap-2.5 text-left">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13.5px] font-bold text-[#1A202C] leading-snug break-words">
+                          {displayAddress}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-[12px] font-medium text-[#64748B] tabular-nums leading-snug">
+                            {displayCoords} · Source: GPS
+                          </span>
+                          <span className="text-[11.5px] font-semibold text-[#0D6E4B] bg-[#E8F8F0] px-2 py-0.5 rounded-full whitespace-nowrap">
+                            Accuracy ±18m
+                          </span>
+                        </div>
+                      </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[12.5px] font-semibold text-[#0D6E4B] bg-[#E8F8F0] px-2.5 py-1 rounded-full whitespace-nowrap">
-                      Accuracy ±18m
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleShareLocation}
-                      title={
-                        locationCopied ? 'Location copied' : 'Share location'
-                      }
-                      aria-label={
-                        locationCopied ? 'Location copied' : 'Share location'
-                      }
-                      className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                    >
-                      {locationCopied ? (
-                        <Check
-                          className="w-4 h-4 text-[#11895E]"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Share2 className="w-4 h-4" aria-hidden="true" />
-                      )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={handleShareLocation}
+                        title={
+                          locationCopied ? 'Location copied' : 'Share location'
+                        }
+                        aria-label={
+                          locationCopied ? 'Location copied' : 'Share location'
+                        }
+                        className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 mt-0.5"
+                      >
+                        {locationCopied ? (
+                          <Check
+                            className="w-4 h-4 text-[#11895E]"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Share2 className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <>
+                    {/* Bottom-Right Map Zoom Controls */}
+                    <div className="absolute right-2.5 bottom-[88px] z-10 flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInlineMapZoom((z) =>
+                            Math.min(1.8, +(z + 0.2).toFixed(2))
+                          )
+                        }
+                        className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] border-b border-[#E2E8F0] cursor-pointer"
+                        title="Zoom In"
+                        aria-label="Zoom in"
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInlineMapZoom((z) =>
+                            Math.max(1, +(z - 0.2).toFixed(2))
+                          )
+                        }
+                        className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] cursor-pointer"
+                        title="Zoom Out"
+                        aria-label="Zoom out"
+                      >
+                        −
+                      </button>
+                    </div>
+
+                    {/* Floating Bottom Address & Share Overlay Card */}
+                    <div className="absolute bottom-2.5 inset-x-2.5 z-10 bg-white/95 backdrop-blur-xs rounded-[10px] border border-[#E2E8F0] px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-left">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] font-bold text-[#1A202C] leading-snug truncate">
+                          {displayAddress}
+                        </p>
+                        <p className="text-[12.5px] font-medium text-[#64748B] mt-0.5 tabular-nums truncate">
+                          {displayCoords} · Source: GPS
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[12.5px] font-semibold text-[#0D6E4B] bg-[#E8F8F0] px-2.5 py-1 rounded-full whitespace-nowrap">
+                          Accuracy ±18m
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleShareLocation}
+                          title={
+                            locationCopied ? 'Location copied' : 'Share location'
+                          }
+                          aria-label={
+                            locationCopied ? 'Location copied' : 'Share location'
+                          }
+                          className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        >
+                          {locationCopied ? (
+                            <Check
+                              className="w-4 h-4 text-[#11895E]"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Share2 className="w-4 h-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
   );
@@ -1753,9 +1842,21 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               <p
                 role="status"
                 aria-live="polite"
-                className="mt-1 text-[14.5px] font-semibold text-[#64748B] leading-5"
+                className={`mt-1 leading-5 tabular-nums ${
+                  designVersion === 'v4'
+                    ? 'text-[13.5px] font-medium text-[#64748B]'
+                    : 'text-[14.5px] font-semibold text-[#64748B]'
+                }`}
               >
-                Call ended
+                {designVersion === 'v4'
+                  ? `Duration ${formatMMSS(completedCallDurationSec)} · Answered at ${formatCompactTime(
+                      callAnsweredAt ??
+                        new Date(
+                          (callEndedAt ?? new Date()).getTime() -
+                            completedCallDurationSec * 1000
+                        )
+                    )}`
+                  : 'Call ended'}
               </p>
 
               {savedCallLog ? (
@@ -1949,7 +2050,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   );
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-7 xl:px-8 py-3.5 sm:py-4 flex flex-col select-none pb-20">
+    <div
+      className={`w-full px-4 sm:px-6 lg:px-7 xl:px-8 py-3.5 sm:py-4 flex flex-col select-none ${
+        designVersion === 'v4' ? 'pb-6' : 'pb-20'
+      }`}
+    >
       {designVersion === 'v1' ? (
         /* Design v1: Alert Banner + 2 Separate Cards (Patient Details & Map | Calling Card) on Left + Separate Emergency Contacts Card on Extreme Right */
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_345px] gap-4 items-stretch">
@@ -2282,6 +2387,43 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
             </section>
             )}
           </div>
+
+          {/* Design v4 Collapsed Floating Supervisor Chat Widget — dedicated clearance row so it never overlaps bottom card actions */}
+          {!isV4ChatDocked && (
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsV4ChatDocked(true);
+                  setChatOpen(false);
+                }}
+                aria-expanded={false}
+                aria-label="Expand supervisor chat with Vikram Deshmukh"
+                className={`h-[52px] pl-2 pr-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex items-center gap-3 transition-all cursor-pointer ${
+                  isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
+                }`}
+              >
+                <span className="relative size-9 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12.5px] flex items-center justify-center shrink-0">
+                  VD
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#064E3B]">
+                      {unreadCount}
+                    </span>
+                  )}
+                </span>
+                <span className="text-left leading-tight">
+                  <span className="block text-[13.5px] font-bold text-white whitespace-nowrap">
+                    Vikram Deshmukh
+                  </span>
+                  <span className="block text-[11.5px] font-medium text-white/80 whitespace-nowrap mt-0.5">
+                    {unreadCount > 0
+                      ? 'New supervisor message'
+                      : 'Tap to open the chat'}
+                  </span>
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         /* Design v2: Alert Banner + Unified Member/Map/Contacts Card (Left) + Calling Card (Right) */
@@ -2430,19 +2572,12 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         </section>
       )}
 
-      {/* Bottom-Right Floating Supervisor Pill Launcher (shown on v1–v3, or on v4 when Card 4 is closed) */}
-      {(designVersion !== 'v4' || !isV4ChatDocked) && (
+      {/* Bottom-Right Floating Supervisor Pill Launcher (Design v1–v3 only; Design v4 uses non-overlapping dock below workspace) */}
+      {designVersion !== 'v4' && (
         <button
           type="button"
-          onClick={() => {
-            if (designVersion === 'v4') {
-              setIsV4ChatDocked(true);
-              setChatOpen(false);
-            } else {
-              setChatOpen((prev) => !prev);
-            }
-          }}
-          aria-expanded={designVersion === 'v4' ? isV4ChatDocked : chatOpen}
+          onClick={() => setChatOpen((prev) => !prev)}
+          aria-expanded={chatOpen}
           aria-label="Toggle supervisor chat with Vikram Deshmukh"
           className={`fixed bottom-4 right-4 sm:right-6 z-50 h-[52px] pl-2 pr-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex items-center gap-3 transition-all cursor-pointer ${
             isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
