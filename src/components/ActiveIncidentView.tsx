@@ -1779,7 +1779,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                           className="w-4 h-4 shrink-0"
                           aria-hidden="true"
                         />
-                        <span>Call Log Generated</span>
+                        <span>Call Summary</span>
                         {savedCallLog.isFalsePositive && (
                           <span className="ml-1 rounded-md bg-[#FEF3C7] border border-[#FDE68A] px-1.5 py-0.5 text-[11px] font-semibold text-[#B45309] leading-none">
                             False positive
