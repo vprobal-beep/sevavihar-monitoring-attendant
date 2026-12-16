@@ -27,6 +27,7 @@ import {
   LogEmergencyCallModal,
   type EmergencyCallLogEntry,
 } from './LogEmergencyCallModal';
+import { LiveGoogleMap } from './LiveGoogleMap';
 
 export type IncidentFlowType =
   | 'escalation-112'
@@ -175,8 +176,9 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
     useState<EmergencyCallLogEntry | null>(null);
   const [hasEditedCallLog, setHasEditedCallLog] = useState(false);
   const [fullscreenMapOpen, setFullscreenMapOpen] = useState(false);
-  const [inlineMapZoom, setInlineMapZoom] = useState(1);
-  const [modalMapZoom, setModalMapZoom] = useState(1.2);
+  const [inlineMapZoom, setInlineMapZoom] = useState(16);
+  const [modalMapZoom, setModalMapZoom] = useState(17);
+  const [modalRecenterSignal, setModalRecenterSignal] = useState(0);
   const [locationCopied, setLocationCopied] = useState(false);
   const [checkedDispatchItems, setCheckedDispatchItems] = useState<number[]>(
     []
@@ -793,6 +795,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   const is112Active =
     phase === 'emergency-dialing' || phase === 'emergency-connected';
 
+  const supervisorQuickReplies =
+    phase === 'emergency-ended' || emergencyOutcome === 'connected'
+      ? ['112 contacted', 'Contacting family', 'Awaiting confirmation']
+      : ['Calling 112 now', 'Contacting family', 'False alarm'];
+
   const isWearableDisabled = isMarkedResolved || isWearableActive;
   const isMobileDisabled =
     isMarkedResolved || isWearableActive || isMobileActive;
@@ -942,93 +949,116 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               </div>
 
               {/* Interactive Map Container */}
-              <div className="mt-2.5 flex-1 min-h-[340px] xl:min-h-0 rounded-[12px] overflow-hidden border border-[#E2E8F0] bg-[#ECEFEA] relative w-full select-none">
-                <img
-                  src="/assets/live_location_map.png"
-                  alt={`Live location map for ${incident.parentName}`}
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-300"
-                  style={{ transform: `scale(${inlineMapZoom})` }}
-                />
+              <div className="mt-2.5 flex-1 min-h-[340px] xl:min-h-0 rounded-[12px] overflow-hidden border border-[#E2E8F0] bg-[#ECEFEA] flex flex-col w-full">
+                {/* Real Google Map Viewport (keeps Google attribution and pin unobstructed above address footer) */}
+                <div className="relative flex-1 min-h-[220px] w-full">
+                  <LiveGoogleMap
+                    coordinates={displayCoords}
+                    memberName={incident.parentName}
+                    memberInitials={getInitials(incident.parentName)}
+                    zoom={inlineMapZoom}
+                    onZoomChange={setInlineMapZoom}
+                    markerSize="sm"
+                    mapInstanceId="inline-incident-map"
+                  />
 
-                {/* Top-Left Live GPS Indicator */}
-                <div className="absolute top-2.5 left-2.5 z-10 bg-white/95 backdrop-blur-xs px-3 py-1 rounded-full border border-[#DCE5E0] text-[12.5px] font-bold text-[#0D6E4B] flex items-center gap-1.5 shadow-2xs">
-                  <span className="size-2 rounded-full bg-[#10B981]" />
-                  <span>GPS live</span>
+                  {/* Top-Left Live GPS Indicator */}
+                  <div className="absolute top-2.5 left-2.5 z-10 bg-white/95 backdrop-blur-xs px-3 py-1 rounded-full border border-[#DCE5E0] text-[12.5px] font-bold text-[#0D6E4B] flex items-center gap-1.5 shadow-2xs pointer-events-none">
+                    <span className="size-2 rounded-full bg-[#10B981]" />
+                    <span>GPS live</span>
+                  </div>
+
+                  {/* Top-Right Fullscreen Expand Button */}
+                  <button
+                    type="button"
+                    onClick={() => setFullscreenMapOpen(true)}
+                    className="absolute top-2.5 right-2.5 z-10 size-8 rounded-[8px] bg-white/95 hover:bg-white text-[#1A202C] hover:text-[#0D6E4B] shadow-sm border border-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
+                    title="Expand Fullscreen Map"
+                    aria-label="Expand Fullscreen Map"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+
+                  {/* Bottom-Right Map Zoom Controls (positioned clear of Google attribution strip) */}
+                  <div className="absolute right-2.5 bottom-7 z-10 flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInlineMapZoom((z) => Math.min(20, Math.round(z) + 1))
+                      }
+                      className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] border-b border-[#E2E8F0] cursor-pointer"
+                      title="Zoom In"
+                      aria-label="Zoom in"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInlineMapZoom((z) => Math.max(10, Math.round(z) - 1))
+                      }
+                      className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] cursor-pointer"
+                      title="Zoom Out"
+                      aria-label="Zoom out"
+                    >
+                      −
+                    </button>
+                  </div>
                 </div>
 
-                {/* Center Member Location Pin */}
-                <div
-                  className="absolute top-[46%] left-[51%] -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                >
-                  <span className="relative flex size-12 items-center justify-center">
-                    <span className="animate-ping absolute inline-flex h-10 w-10 rounded-full bg-[#EA580C]/35" />
-                    <span className="relative flex size-9 items-center justify-center rounded-full bg-[#EA580C] text-white font-bold text-[12.5px] ring-3 ring-white shadow-lg">
-                      {getInitials(incident.parentName)}
-                    </span>
-                  </span>
-                </div>
-
-                {/* Top-Right Fullscreen Expand Button */}
-                <button
-                  type="button"
-                  onClick={() => setFullscreenMapOpen(true)}
-                  className="absolute top-2.5 right-2.5 z-10 size-8 rounded-[8px] bg-white/95 hover:bg-white text-[#1A202C] hover:text-[#0D6E4B] shadow-sm border border-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
-                  title="Expand Fullscreen Map"
-                  aria-label="Expand Fullscreen Map"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-
+                {/* Anchored Address & Share Footer (never clips or obscures map attribution) */}
                 {designVersion === 'v4' ? (
-                  /* Design v4: Bottom-anchored flex column keeps zoom controls clear above auto-height full-address card */
-                  <div className="absolute bottom-2.5 inset-x-2.5 z-10 flex flex-col items-end gap-2 pointer-events-none">
-                    {/* Map Zoom Controls */}
-                    <div className="pointer-events-auto flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setInlineMapZoom((z) =>
-                            Math.min(1.8, +(z + 0.2).toFixed(2))
-                          )
-                        }
-                        className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] border-b border-[#E2E8F0] cursor-pointer"
-                        title="Zoom In"
-                        aria-label="Zoom in"
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setInlineMapZoom((z) =>
-                            Math.max(1, +(z - 0.2).toFixed(2))
-                          )
-                        }
-                        className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] cursor-pointer"
-                        title="Zoom Out"
-                        aria-label="Zoom out"
-                      >
-                        −
-                      </button>
+                  <div className="shrink-0 w-full bg-white border-t border-[#E2E8F0] px-3.5 py-2.5 flex items-start justify-between gap-2.5 text-left">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-bold text-[#1A202C] leading-snug break-words">
+                        {displayAddress}
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-[12px] font-medium text-[#64748B] tabular-nums leading-snug">
+                          {displayCoords} · Source: GPS
+                        </span>
+                        <span className="text-[11.5px] font-semibold text-[#0D6E4B] bg-[#E8F8F0] px-2 py-0.5 rounded-full whitespace-nowrap">
+                          Accuracy ±18m
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Full-Address & Share Overlay Card (wraps naturally without truncation) */}
-                    <div className="w-full pointer-events-auto bg-white/95 backdrop-blur-xs rounded-[10px] border border-[#E2E8F0] px-3.5 py-2.5 shadow-sm flex items-start justify-between gap-2.5 text-left">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13.5px] font-bold text-[#1A202C] leading-snug break-words">
-                          {displayAddress}
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="text-[12px] font-medium text-[#64748B] tabular-nums leading-snug">
-                            {displayCoords} · Source: GPS
-                          </span>
-                          <span className="text-[11.5px] font-semibold text-[#0D6E4B] bg-[#E8F8F0] px-2 py-0.5 rounded-full whitespace-nowrap">
-                            Accuracy ±18m
-                          </span>
-                        </div>
-                      </div>
+                    <button
+                      type="button"
+                      onClick={handleShareLocation}
+                      title={
+                        locationCopied ? 'Location copied' : 'Share location'
+                      }
+                      aria-label={
+                        locationCopied ? 'Location copied' : 'Share location'
+                      }
+                      className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 mt-0.5"
+                    >
+                      {locationCopied ? (
+                        <Check
+                          className="w-4 h-4 text-[#11895E]"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Share2 className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="shrink-0 w-full bg-white border-t border-[#E2E8F0] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14px] font-bold text-[#1A202C] leading-snug truncate">
+                        {displayAddress}
+                      </p>
+                      <p className="text-[12.5px] font-medium text-[#64748B] mt-0.5 tabular-nums truncate">
+                        {displayCoords} · Source: GPS
+                      </p>
+                    </div>
 
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[12.5px] font-semibold text-[#0D6E4B] bg-[#E8F8F0] px-2.5 py-1 rounded-full whitespace-nowrap">
+                        Accuracy ±18m
+                      </span>
                       <button
                         type="button"
                         onClick={handleShareLocation}
@@ -1038,7 +1068,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                         aria-label={
                           locationCopied ? 'Location copied' : 'Share location'
                         }
-                        className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 mt-0.5"
+                        className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
                       >
                         {locationCopied ? (
                           <Check
@@ -1051,76 +1081,6 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <>
-                    {/* Bottom-Right Map Zoom Controls */}
-                    <div className="absolute right-2.5 bottom-[88px] z-10 flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setInlineMapZoom((z) =>
-                            Math.min(1.8, +(z + 0.2).toFixed(2))
-                          )
-                        }
-                        className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] border-b border-[#E2E8F0] cursor-pointer"
-                        title="Zoom In"
-                        aria-label="Zoom in"
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setInlineMapZoom((z) =>
-                            Math.max(1, +(z - 0.2).toFixed(2))
-                          )
-                        }
-                        className="size-8 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-[15px] cursor-pointer"
-                        title="Zoom Out"
-                        aria-label="Zoom out"
-                      >
-                        −
-                      </button>
-                    </div>
-
-                    {/* Floating Bottom Address & Share Overlay Card */}
-                    <div className="absolute bottom-2.5 inset-x-2.5 z-10 bg-white/95 backdrop-blur-xs rounded-[10px] border border-[#E2E8F0] px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-left">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[14px] font-bold text-[#1A202C] leading-snug truncate">
-                          {displayAddress}
-                        </p>
-                        <p className="text-[12.5px] font-medium text-[#64748B] mt-0.5 tabular-nums truncate">
-                          {displayCoords} · Source: GPS
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[12.5px] font-semibold text-[#0D6E4B] bg-[#E8F8F0] px-2.5 py-1 rounded-full whitespace-nowrap">
-                          Accuracy ±18m
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleShareLocation}
-                          title={
-                            locationCopied ? 'Location copied' : 'Share location'
-                          }
-                          aria-label={
-                            locationCopied ? 'Location copied' : 'Share location'
-                          }
-                          className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                        >
-                          {locationCopied ? (
-                            <Check
-                              className="w-4 h-4 text-[#11895E]"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Share2 className="w-4 h-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </>
                 )}
               </div>
             </div>
@@ -2117,7 +2077,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
             className={`grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch ${
               isV4ChatDocked
                 ? 'xl:grid-cols-[minmax(0,18fr)_minmax(0,30fr)_minmax(0,34fr)_minmax(0,18fr)]'
-                : 'lg:grid-cols-[minmax(0,22fr)_minmax(0,37fr)_minmax(0,41fr)]'
+                : 'lg:grid-cols-[minmax(0,22fr)_minmax(0,37fr)_minmax(0,41fr)_60px]'
             }`}
           >
             {/* Card 1 (18%): Member & Device Details + Emergency Contacts */}
@@ -2344,18 +2304,16 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               <div className="p-2.5 bg-white border-t border-[#E8ECE9] shrink-0 space-y-2">
                 {messages.some((m) => m.sender === 'supervisor') && (
                   <div className="sv-msg-enter flex flex-wrap gap-1">
-                    {['Calling 112 now', 'Contacting family', 'False alarm'].map(
-                      (quickText) => (
-                        <button
-                          key={quickText}
-                          type="button"
-                          onClick={() => handleSendMessage(quickText)}
-                          className="h-6 px-2 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] hover:bg-[#E8F8F0] hover:border-[#11895E]/40 text-[10.5px] font-semibold text-[#064E3B] transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          {quickText}
-                        </button>
-                      )
-                    )}
+                    {supervisorQuickReplies.map((quickText) => (
+                      <button
+                        key={quickText}
+                        type="button"
+                        onClick={() => handleSendMessage(quickText)}
+                        className="h-6 px-2 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] hover:bg-[#E8F8F0] hover:border-[#11895E]/40 text-[10.5px] font-semibold text-[#064E3B] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {quickText}
+                      </button>
+                    ))}
                   </div>
                 )}
 
@@ -2386,43 +2344,69 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               </div>
             </section>
             )}
+
+            {/* Design v4 Collapsed Floating Supervisor Chat Rail — sticky inside its own 60px column so it stays visible without scrolling and never overlaps Card 3 actions */}
+            {!isV4ChatDocked && (
+              <div className="hidden lg:flex flex-col justify-end items-center min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsV4ChatDocked(true);
+                    setChatOpen(false);
+                  }}
+                  aria-expanded={false}
+                  aria-label="Expand supervisor chat with Vikram Deshmukh"
+                  title="Open supervisor chat — Vikram Deshmukh"
+                  className={`sticky bottom-5 w-[56px] py-3 px-1.5 rounded-[28px] bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex flex-col items-center gap-2 transition-all cursor-pointer shrink-0 ${
+                    isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
+                  }`}
+                >
+                  <span className="relative size-9.5 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12.5px] flex items-center justify-center shrink-0">
+                    VD
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#064E3B]">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </span>
+                  <MessageSquare
+                    className="w-4 h-4 text-white/90 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[10.5px] font-semibold leading-none text-white/95">
+                    Chat
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Design v4 Collapsed Floating Supervisor Chat Widget — dedicated clearance row so it never overlaps bottom card actions */}
+          {/* Mobile/Tablet (< lg) Collapsed Supervisor Chat Pill for Design v4 */}
           {!isV4ChatDocked && (
-            <div className="pt-1 flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsV4ChatDocked(true);
-                  setChatOpen(false);
-                }}
-                aria-expanded={false}
-                aria-label="Expand supervisor chat with Vikram Deshmukh"
-                className={`h-[52px] pl-2 pr-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex items-center gap-3 transition-all cursor-pointer ${
-                  isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
-                }`}
-              >
-                <span className="relative size-9 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12.5px] flex items-center justify-center shrink-0">
-                  VD
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#064E3B]">
-                      {unreadCount}
-                    </span>
-                  )}
-                </span>
-                <span className="text-left leading-tight">
-                  <span className="block text-[13.5px] font-bold text-white whitespace-nowrap">
-                    Vikram Deshmukh
+            <button
+              type="button"
+              onClick={() => {
+                setIsV4ChatDocked(true);
+                setChatOpen(false);
+              }}
+              aria-expanded={false}
+              aria-label="Expand supervisor chat with Vikram Deshmukh"
+              className={`lg:hidden fixed bottom-4 right-4 z-50 h-[50px] pl-2 pr-4 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex items-center gap-2.5 transition-all cursor-pointer ${
+                isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
+              }`}
+            >
+              <span className="relative size-8.5 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12px] flex items-center justify-center shrink-0">
+                VD
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#064E3B]">
+                    {unreadCount}
                   </span>
-                  <span className="block text-[11.5px] font-medium text-white/80 whitespace-nowrap mt-0.5">
-                    {unreadCount > 0
-                      ? 'New supervisor message'
-                      : 'Tap to open the chat'}
-                  </span>
-                </span>
-              </button>
-            </div>
+                )}
+              </span>
+              <span className="text-[13px] font-bold text-white whitespace-nowrap">
+                Chat
+              </span>
+            </button>
           )}
         </div>
       ) : (
@@ -2529,18 +2513,16 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           <div className="p-3 bg-white border-t border-[#E8ECE9] shrink-0 space-y-2">
             {messages.some((m) => m.sender === 'supervisor') && (
               <div className="sv-msg-enter flex flex-wrap gap-1.5">
-                {['Calling 112 now', 'Contacting family', 'False alarm'].map(
-                  (quickText) => (
-                    <button
-                      key={quickText}
-                      type="button"
-                      onClick={() => handleSendMessage(quickText)}
-                      className="h-6.5 px-2.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] hover:bg-[#E8F8F0] hover:border-[#11895E]/40 text-[11px] font-semibold text-[#064E3B] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {quickText}
-                    </button>
-                  )
-                )}
+                {supervisorQuickReplies.map((quickText) => (
+                  <button
+                    key={quickText}
+                    type="button"
+                    onClick={() => handleSendMessage(quickText)}
+                    className="h-6.5 px-2.5 rounded-full border border-[#DCE5E0] bg-[#F8FAFC] hover:bg-[#E8F8F0] hover:border-[#11895E]/40 text-[11px] font-semibold text-[#064E3B] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {quickText}
+                  </button>
+                ))}
               </div>
             )}
 
@@ -2692,26 +2674,17 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
             </div>
 
             {/* Modal Map View */}
-            <div className="flex-1 relative bg-[#E9EBE6] overflow-hidden flex items-center justify-center select-none">
-              <img
-                src="/assets/live_location_map.png"
-                alt="Expanded Live Location Map"
-                className="w-full h-full object-cover transition-transform duration-300"
-                style={{ transform: `scale(${modalMapZoom})` }}
+            <div className="flex-1 relative bg-[#E9EBE6] overflow-hidden w-full">
+              <LiveGoogleMap
+                coordinates={displayCoords}
+                memberName={incident.parentName}
+                memberInitials={getInitials(incident.parentName)}
+                zoom={modalMapZoom}
+                onZoomChange={setModalMapZoom}
+                recenterSignal={modalRecenterSignal}
+                markerSize="lg"
+                mapInstanceId="fullscreen-incident-map"
               />
-
-              {/* Pulsing GPS live indicator over the marker */}
-              <div
-                className="absolute top-[48%] left-[51%] -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              >
-                <span className="relative flex size-14 items-center justify-center">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#EA580C]/40" />
-                  <span className="relative inline-flex rounded-full size-10 items-center justify-center bg-[#EA580C] text-white font-bold text-[13px] ring-4 ring-white shadow-lg">
-                    {getInitials(incident.parentName)}
-                  </span>
-                </span>
-              </div>
 
               {/* Floating Live Coordinates & Patient Card Overlay */}
               <div className="absolute top-4 left-4 z-20 bg-white/95 backdrop-blur-xs rounded-[10px] border border-[#CBD5E1] p-3 shadow-lg max-w-xs text-left">
@@ -2743,11 +2716,14 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 </div>
               </div>
 
-              {/* Floating Zoom & Center Controls */}
-              <div className="absolute bottom-4 right-4 z-20 flex flex-col items-end gap-2">
+              {/* Floating Zoom & Center Controls (positioned clear of Google attribution strip) */}
+              <div className="absolute bottom-8 right-4 z-20 flex flex-col items-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setModalMapZoom(1.2)}
+                  onClick={() => {
+                    setModalMapZoom(17);
+                    setModalRecenterSignal((s) => s + 1);
+                  }}
                   className="h-8 px-3.5 rounded-full bg-white/95 hover:bg-white text-[#1A202C] shadow-md border border-[#E2E8F0] text-[12px] font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Navigation className="w-3.5 h-3.5 text-[#0D6E4B]" />
@@ -2757,24 +2733,22 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      setModalMapZoom((z) =>
-                        Math.min(2.5, +(z + 0.25).toFixed(2))
-                      )
+                      setModalMapZoom((z) => Math.min(20, Math.round(z) + 1))
                     }
                     className="size-9 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-lg border-b border-[#E2E8F0] cursor-pointer"
                     title="Zoom In"
+                    aria-label="Zoom in"
                   >
                     +
                   </button>
                   <button
                     type="button"
                     onClick={() =>
-                      setModalMapZoom((z) =>
-                        Math.max(0.9, +(z - 0.25).toFixed(2))
-                      )
+                      setModalMapZoom((z) => Math.max(10, Math.round(z) - 1))
                     }
                     className="size-9 flex items-center justify-center text-[#1A202C] hover:bg-[#F1F5F9] font-bold text-lg cursor-pointer"
                     title="Zoom Out"
+                    aria-label="Zoom out"
                   >
                     −
                   </button>
