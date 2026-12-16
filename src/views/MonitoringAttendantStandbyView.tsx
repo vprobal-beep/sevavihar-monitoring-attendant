@@ -265,7 +265,7 @@ export const MonitoringAttendantStandbyView: React.FC = () => {
   const [activeInstanceId, setActiveInstanceId] =
     useState<DemoInstanceConfig['id']>('instance-1');
   const [designVersion, setDesignVersion] = useState<'v1' | 'v2' | 'v3' | 'v4'>(
-    'v1'
+    'v4'
   );
   const [isConnected, setIsConnected] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true

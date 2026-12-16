@@ -9,6 +9,7 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
+  Minus,
   Navigation,
   Phone,
   PhoneCall,
@@ -17,6 +18,7 @@ import {
   Send,
   Share2,
   Smartphone,
+  Sparkles,
   Watch,
   X,
 } from 'lucide-react';
@@ -145,7 +147,7 @@ const DISPATCH_CHECKLIST = [
 export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   incident,
   onComplete,
-  designVersion = 'v1',
+  designVersion = 'v4',
 }) => {
   const flowType: IncidentFlowType = incident.flowType ?? 'escalation-112';
   const initialWearableSec =
@@ -171,6 +173,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   );
   const [messages, setMessages] = useState<SupervisorMessage[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
+  const [isV4ChatDocked, setIsV4ChatDocked] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isChatHighlighted, setIsChatHighlighted] = useState(false);
   const [draftMessage, setDraftMessage] = useState('');
@@ -196,13 +199,14 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
-    const isChatVisible = chatOpen || designVersion === 'v4';
+    const isChatVisible =
+      chatOpen || (designVersion === 'v4' && isV4ChatDocked);
     chatOpenRef.current = isChatVisible;
     if (isChatVisible) {
       setUnreadCount(0);
       setIsChatHighlighted(false);
     }
-  }, [chatOpen, designVersion]);
+  }, [chatOpen, designVersion, isV4ChatDocked]);
 
   const getOrCreateAudioContext = useCallback((): AudioContext | null => {
     if (typeof window === 'undefined') return null;
@@ -642,13 +646,17 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
     '26E, Professor Colony, Krishna Colony, Prem Colony, Jagadhri, Haryana 135001';
   const displayCoords = incident.coordinates ?? '30.1691° N, 77.3005° E';
 
-  // 4-step stepper: Wearable -> Mobile -> 112 -> Resolved
+  // 4-step stepper: Wearable -> Mobile -> 112 -> Resolution
   type StepState =
     | 'upcoming'
     | 'current'
     | 'connected'
     | 'answered'
-    | 'missed';
+    | 'missed'
+    | 'not-required'
+    | 'pending';
+
+  const isFalseAlarmConfirmed = Boolean(savedCallLog?.isFalsePositive);
 
   const wearableStepState: StepState =
     phase === 'wearable'
@@ -670,6 +678,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       ? 'answered'
       : mobileOutcome !== 'none'
       ? 'missed'
+      : isFalseAlarmConfirmed
+      ? 'not-required'
       : 'upcoming';
 
   const emergencyStepState: StepState =
@@ -681,10 +691,14 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       ? 'answered'
       : emergencyOutcome === 'cancelled'
       ? 'missed'
+      : isFalseAlarmConfirmed
+      ? 'not-required'
       : 'upcoming';
 
   const resolvedStepState: StepState = isMarkedResolved
     ? 'answered'
+    : isEndedPhase
+    ? 'pending'
     : 'upcoming';
 
   const sequenceSteps: {
@@ -719,6 +733,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           ? 'Connecting'
           : mobileStepState === 'connected' || mobileStepState === 'answered'
           ? 'Answered'
+          : mobileStepState === 'not-required'
+          ? 'Not required'
           : mobileOutcome === 'skipped'
           ? 'Skipped'
           : mobileOutcome === 'cancelled'
@@ -737,6 +753,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           : emergencyStepState === 'connected' ||
             emergencyStepState === 'answered'
           ? 'Connected'
+          : emergencyStepState === 'not-required'
+          ? 'Not required'
           : emergencyOutcome === 'cancelled'
           ? 'Cancelled'
           : undefined,
@@ -744,7 +762,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
     },
     {
       id: 'resolved',
-      label: 'Resolved',
+      label: isMarkedResolved ? 'Resolved' : 'Resolution',
+      sublabel:
+        !isMarkedResolved && resolvedStepState === 'pending'
+          ? 'Pending'
+          : undefined,
       state: resolvedStepState,
     },
   ];
@@ -1199,6 +1221,10 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                             ? 'bg-[#11895E] text-white ring-4 ring-[#11895E]/15'
                             : step.state === 'current'
                             ? 'bg-[#D97706] text-white ring-4 ring-[#FEF3C7]'
+                            : step.state === 'pending'
+                            ? 'bg-[#FFFBEB] border border-[#F59E0B] text-[#B45309] ring-4 ring-[#FEF3C7]'
+                            : step.state === 'not-required'
+                            ? 'bg-[#F1F5F9] border border-[#CBD5E1] text-[#64748B]'
                             : 'bg-white border border-[#CBD5E1] text-[#64748B]'
                         }`}
                       >
@@ -1213,6 +1239,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                             className="w-3.5 h-3.5 stroke-[2.5]"
                             aria-hidden="true"
                           />
+                        ) : step.state === 'not-required' ? (
+                          <Minus
+                            className="w-3.5 h-3.5 stroke-[2.5]"
+                            aria-hidden="true"
+                          />
                         ) : (
                           <span>{idx + 1}</span>
                         )}
@@ -1223,7 +1254,8 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                             ? 'font-bold text-[#DC2626]'
                             : step.state === 'connected'
                             ? 'font-bold text-[#0D6E4B]'
-                            : step.state === 'current'
+                            : step.state === 'current' ||
+                              step.state === 'pending'
                             ? 'font-bold text-[#B45309]'
                             : step.state === 'answered'
                             ? 'font-semibold text-[#11895E]'
@@ -1234,12 +1266,15 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                       </span>
                       {step.sublabel && (
                         <span
-                          className={`mt-0.5 text-[10.5px] leading-tight whitespace-nowrap font-semibold ${
+                          className={`mt-0.5 text-[10.5px] leading-tight whitespace-nowrap ${
                             step.state === 'missed'
-                              ? 'text-[#DC2626]'
-                              : step.state === 'current'
-                              ? 'text-[#D97706]'
-                              : 'text-[#11895E]'
+                              ? 'font-semibold text-[#DC2626]'
+                              : step.state === 'current' ||
+                                step.state === 'pending'
+                              ? 'font-semibold text-[#D97706]'
+                              : step.state === 'not-required'
+                              ? 'font-medium text-[#64748B]'
+                              : 'font-semibold text-[#11895E]'
                           }`}
                         >
                           {step.sublabel}
@@ -1697,7 +1732,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
 
           {/* Phase 8: Call Completed / Ended */}
           {isEndedPhase && (
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm py-2">
+            <div className="flex-1 flex flex-col items-center justify-center w-full py-2">
               <div className="size-24 rounded-full bg-[#E6F4EA] flex items-center justify-center shrink-0">
                 <div className="size-15 rounded-full bg-white border border-[#A7F3D0] shadow-2xs flex items-center justify-center text-[#11895E]">
                   <Phone
@@ -1740,20 +1775,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                             : 'text-[#0D6E4B]'
                         }`}
                       >
-                        {phase === 'mobile-ended' ? (
-                          <AlertTriangle
-                            className="w-4 h-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <CheckCircle2
-                            className="w-4 h-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>
-                          {hasEditedCallLog ? 'Call log saved' : 'Call log ready'}
-                        </span>
+                        <Sparkles
+                          className="w-4 h-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Call Log Generated</span>
                         {savedCallLog.isFalsePositive && (
                           <span className="ml-1 rounded-md bg-[#FEF3C7] border border-[#FDE68A] px-1.5 py-0.5 text-[11px] font-semibold text-[#B45309] leading-none">
                             False positive
@@ -1982,7 +2008,13 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         <div className="flex flex-col gap-3.5">
           {alertBannerSection}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,18fr)_minmax(0,30fr)_minmax(0,34fr)_minmax(0,18fr)] gap-4 items-stretch">
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch ${
+              isV4ChatDocked
+                ? 'xl:grid-cols-[minmax(0,18fr)_minmax(0,30fr)_minmax(0,34fr)_minmax(0,18fr)]'
+                : 'lg:grid-cols-[minmax(0,22fr)_minmax(0,37fr)_minmax(0,41fr)]'
+            }`}
+          >
             {/* Card 1 (18%): Member & Device Details + Emergency Contacts */}
             <section className="bg-white border border-[#E8E8E8] rounded-[14px] p-4 shadow-2xs flex flex-col min-w-0 text-left">
               <div className="flex items-center gap-3 min-w-0">
@@ -2118,30 +2150,43 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
               {callingCardContent}
             </section>
 
-            {/* Card 4 (18%): Supervisor Chat Card */}
-            <section
-              aria-label="Supervisor Chat"
-              className="bg-white border border-[#E8E8E8] rounded-[14px] shadow-2xs flex flex-col min-w-0 overflow-hidden min-h-[580px]"
-            >
-              {/* Chat Header */}
-              <div className="px-3.5 py-3 bg-[#064E3B] text-white flex items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="size-8.5 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12px] flex items-center justify-center shrink-0">
-                    VD
+            {/* Card 4 (18%): Supervisor Chat Card (collapsible to floating view) */}
+            {isV4ChatDocked && (
+              <section
+                aria-label="Supervisor Chat"
+                className="bg-white border border-[#E8E8E8] rounded-[14px] shadow-2xs flex flex-col min-w-0 overflow-hidden min-h-[580px]"
+              >
+                {/* Chat Header */}
+                <div className="px-3.5 py-3 bg-[#064E3B] text-white flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="size-8.5 rounded-full bg-[#E8D7B4] text-[#1A202C] font-bold text-[12px] flex items-center justify-center shrink-0">
+                      VD
+                    </div>
+                    <div className="min-w-0 text-left">
+                      <h2 className="text-[13.5px] font-bold leading-tight truncate">
+                        Vikram Deshmukh
+                      </h2>
+                      <p className="text-[11px] text-white/85 leading-tight mt-0.5 inline-flex items-center gap-1.5 truncate">
+                        <span className="size-1.5 rounded-full bg-[#34D399] shrink-0" />
+                        <span className="truncate">
+                          Supervisor · {incident.incidentCode}
+                        </span>
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0 text-left">
-                    <h2 className="text-[13.5px] font-bold leading-tight truncate">
-                      Vikram Deshmukh
-                    </h2>
-                    <p className="text-[11px] text-white/85 leading-tight mt-0.5 inline-flex items-center gap-1.5 truncate">
-                      <span className="size-1.5 rounded-full bg-[#34D399] shrink-0" />
-                      <span className="truncate">
-                        Supervisor · {incident.incidentCode}
-                      </span>
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsV4ChatDocked(false);
+                      setChatOpen(false);
+                    }}
+                    aria-label="Close supervisor chat panel"
+                    title="Minimize chat to floating view"
+                    className="size-7.5 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 </div>
-              </div>
 
               {/* Messages Thread */}
               <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll p-3 space-y-2.5 select-text bg-[#FAFBFB]">
@@ -2235,6 +2280,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 </form>
               </div>
             </section>
+            )}
           </div>
         </div>
       ) : (
@@ -2259,7 +2305,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         </div>
       )}
 
-      {/* Floating Bottom-Right Supervisor Chat Drawer (hidden on Design v4 where Chat is Card 4) */}
+      {/* Floating Bottom-Right Supervisor Chat Drawer (shown on v1–v3 only; on v4 expanding docks back to Card 4) */}
       {designVersion !== 'v4' && chatOpen && (
         <section
           aria-label="Supervisor Chat"
@@ -2384,12 +2430,19 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         </section>
       )}
 
-      {/* Bottom-Right Floating Supervisor Pill Launcher (hidden on Design v4 where Chat is Card 4) */}
-      {designVersion !== 'v4' && (
+      {/* Bottom-Right Floating Supervisor Pill Launcher (shown on v1–v3, or on v4 when Card 4 is closed) */}
+      {(designVersion !== 'v4' || !isV4ChatDocked) && (
         <button
           type="button"
-          onClick={() => setChatOpen((prev) => !prev)}
-          aria-expanded={chatOpen}
+          onClick={() => {
+            if (designVersion === 'v4') {
+              setIsV4ChatDocked(true);
+              setChatOpen(false);
+            } else {
+              setChatOpen((prev) => !prev);
+            }
+          }}
+          aria-expanded={designVersion === 'v4' ? isV4ChatDocked : chatOpen}
           aria-label="Toggle supervisor chat with Vikram Deshmukh"
           className={`fixed bottom-4 right-4 sm:right-6 z-50 h-[52px] pl-2 pr-5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex items-center gap-3 transition-all cursor-pointer ${
             isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
