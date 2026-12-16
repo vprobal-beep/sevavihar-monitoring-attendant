@@ -406,7 +406,7 @@ export const Header: React.FC<HeaderProps> = ({
                               e.stopPropagation();
                               onDeleteNotification(item.id);
                             }}
-                            className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-500 rounded hover:bg-gray-100 transition-all cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-500 rounded-full hover:bg-gray-100 transition-all cursor-pointer"
                             title="Delete notification"
                             aria-label="Delete notification"
                           >

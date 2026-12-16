@@ -257,7 +257,7 @@ export const IncidentDetailModal: React.FC<IncidentDetailModalProps> = ({
                 <a
                   key={idx}
                   href={`tel:${c.phone.replace(/\s+/g, '')}`}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#DCE5E0] bg-[#F8FAF9] text-xs font-bold text-[#064632] hover:bg-[#E7F0EB]"
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#DCE5E0] bg-[#F8FAF9] text-xs font-bold text-[#064632] hover:bg-[#E7F0EB]"
                 >
                   <PhoneCall className="w-3.5 h-3.5" />
                   <span>

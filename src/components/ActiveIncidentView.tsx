@@ -210,15 +210,19 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
 
+  const markChatRead = useCallback(() => {
+    setUnreadCount(0);
+    setIsChatHighlighted(false);
+  }, []);
+
   useEffect(() => {
     const isChatVisible =
       chatOpen || (designVersion === 'v4' && isV4ChatDocked);
     chatOpenRef.current = isChatVisible;
     if (isChatVisible) {
-      setUnreadCount(0);
-      setIsChatHighlighted(false);
+      markChatRead();
     }
-  }, [chatOpen, designVersion, isV4ChatDocked]);
+  }, [chatOpen, designVersion, isV4ChatDocked, markChatRead]);
 
   const getOrCreateAudioContext = useCallback((): AudioContext | null => {
     if (typeof window === 'undefined') return null;
@@ -578,9 +582,9 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           isEnquiry: true,
         },
       ]);
+      setIsChatHighlighted(true);
       if (!chatOpenRef.current) {
         setUnreadCount((c) => c + 1);
-        setIsChatHighlighted(true);
       }
       playIncomingMessageSound();
     }, 3_000);
@@ -609,6 +613,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
         timestamp: formatClock(new Date()),
       },
     ]);
+    markChatRead();
     if (overrideText === undefined) {
       setDraftMessage('');
     }
@@ -972,7 +977,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setFullscreenMapOpen(true)}
-                    className="absolute top-2.5 right-2.5 z-10 size-8 rounded-[8px] bg-white/95 hover:bg-white text-[#1A202C] hover:text-[#0D6E4B] shadow-sm border border-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
+                    className="absolute top-2.5 right-2.5 z-10 size-8 rounded-full bg-white/95 hover:bg-white text-[#1A202C] hover:text-[#0D6E4B] shadow-sm border border-[#CBD5E1] flex items-center justify-center transition-colors cursor-pointer"
                     title="Expand Fullscreen Map"
                     aria-label="Expand Fullscreen Map"
                   >
@@ -980,7 +985,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   </button>
 
                   {/* Bottom-Right Map Zoom Controls (positioned clear of Google attribution strip) */}
-                  <div className="absolute right-2.5 bottom-7 z-10 flex flex-col rounded-[8px] bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden shrink-0">
+                  <div className="absolute right-2.5 bottom-7 z-10 flex flex-col rounded-full bg-white/95 shadow-sm border border-[#CBD5E1] overflow-hidden shrink-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -1032,7 +1037,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                       aria-label={
                         locationCopied ? 'Location copied' : 'Share location'
                       }
-                      className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 mt-0.5"
+                      className="size-8.5 rounded-full border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 mt-0.5"
                     >
                       {locationCopied ? (
                         <Check
@@ -1068,7 +1073,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                         aria-label={
                           locationCopied ? 'Location copied' : 'Share location'
                         }
-                        className="size-8.5 rounded-[8px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        className="size-8.5 rounded-full border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0D6E4B] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
                       >
                         {locationCopied ? (
                           <Check
@@ -1183,7 +1188,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 type="button"
                 onClick={handleCallWearable}
                 disabled={isWearableDisabled}
-                className={`group flex-1 h-10 px-2.5 rounded-[10px] border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-150 whitespace-nowrap ${
+                className={`group flex-1 h-10 px-3 rounded-full border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-150 whitespace-nowrap ${
                   isWearableDisabled
                     ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8] cursor-not-allowed opacity-70'
                     : 'border-[#DCE5E0] bg-transparent text-[#1A202C] cursor-pointer hover:bg-[#E8F8F0] hover:border-[#0D6E4B] hover:text-[#064E3B] active:scale-[0.98] active:bg-[#064E3B] active:border-[#064E3B] active:text-white'
@@ -1204,7 +1209,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 type="button"
                 onClick={handleCallMobile}
                 disabled={isMobileDisabled}
-                className={`group flex-1 h-10 px-2.5 rounded-[10px] border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-150 whitespace-nowrap ${
+                className={`group flex-1 h-10 px-3 rounded-full border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-150 whitespace-nowrap ${
                   isMobileDisabled
                     ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8] cursor-not-allowed opacity-70'
                     : 'border-[#DCE5E0] bg-transparent text-[#1A202C] cursor-pointer hover:bg-[#E8F8F0] hover:border-[#0D6E4B] hover:text-[#064E3B] active:scale-[0.98] active:bg-[#064E3B] active:border-[#064E3B] active:text-white'
@@ -1225,7 +1230,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 type="button"
                 onClick={handleCall112}
                 disabled={is112Disabled}
-                className={`group flex-1 h-10 px-2.5 rounded-[10px] border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-150 whitespace-nowrap ${
+                className={`group flex-1 h-10 px-3 rounded-full border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-150 whitespace-nowrap ${
                   is112Disabled
                     ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8] cursor-not-allowed opacity-70'
                     : 'border-[#F7C5C5] bg-transparent text-[#DC2626] cursor-pointer hover:bg-[#FEF0F0] hover:border-[#DC2626] hover:text-[#B91C1C] active:scale-[0.98] active:bg-[#DC2626] active:border-[#DC2626] active:text-white'
@@ -1418,7 +1423,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     tabIndex={phase === 'wearable-no-answer' ? -1 : 0}
                     disabled={phase === 'wearable-no-answer'}
                     onClick={handleCancelWearableCall}
-                    className="h-10 px-4 rounded-[10px] border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#1A202C] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
+                    className="h-10 px-5 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#1A202C] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Cancel call
                   </button>
@@ -1427,7 +1432,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     tabIndex={phase === 'wearable-no-answer' ? -1 : 0}
                     disabled={phase === 'wearable-no-answer'}
                     onClick={handleSkipWearableToMobile}
-                    className="h-10 px-4 rounded-[10px] border border-[#064E3B] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+                    className="h-10 px-5 rounded-full border border-[#064E3B] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
                   >
                     Skip to mobile
                   </button>
@@ -1464,7 +1469,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 <button
                   type="button"
                   onClick={handleCallMobile}
-                  className="w-full max-w-[240px] h-10.5 px-5 rounded-[10px] bg-[#064E3B] hover:bg-[#053E2F] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+                  className="w-full max-w-[240px] h-10.5 px-6 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
                 >
                   Call Mobile
                 </button>
@@ -1508,7 +1513,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={handleCancelMobileCall}
-                    className="h-10 px-5 rounded-[10px] border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#1A202C] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
+                    className="h-10 px-5 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#1A202C] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Cancel call
                   </button>
@@ -1552,7 +1557,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={handleCall112}
-                    className="w-full max-w-[270px] h-11 px-5 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+                    className="w-full max-w-[270px] h-11 px-6 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
                   >
                     Escalate — call 112
                   </button>
@@ -1600,7 +1605,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 <button
                   type="button"
                   onClick={handleCancel112Call}
-                  className="h-10 px-5 rounded-[10px] border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#1A202C] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-10 px-5 rounded-full border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#1A202C] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Cancel call
                 </button>
@@ -1695,7 +1700,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 <button
                   type="button"
                   onClick={handleEndActiveCall}
-                  className="h-10.5 px-6 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-10.5 px-6 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <PhoneOff className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>End call</span>
@@ -1770,7 +1775,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 <button
                   type="button"
                   onClick={handleEndActiveCall}
-                  className="h-10.5 px-6 rounded-[10px] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-10.5 px-6 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <PhoneOff className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>End call</span>
@@ -1869,7 +1874,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setLogModalOpen(true)}
-                      className={`mt-2.5 h-8 px-3.5 rounded-[8px] border bg-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`mt-2.5 h-8 px-4 rounded-full border bg-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                         phase === 'mobile-ended'
                           ? 'border-[#F7C5C5] hover:bg-[#FEF0F0] text-[#B91C1C]'
                           : 'border-[#DCE5E0] hover:bg-[#F5F8F7] text-[#064E3B]'
@@ -1887,7 +1892,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                           type="button"
                           onClick={handleCall112}
                           disabled={isMarkedResolved}
-                          className={`flex-1 h-10.5 px-3.5 rounded-[10px] border text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                          className={`flex-1 h-10.5 px-4 rounded-full border text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                             isMarkedResolved
                               ? 'border-[#CBD5E1] bg-[#E2E8F0] text-[#64748B] cursor-not-allowed'
                               : 'border-[#DC2626] bg-[#DC2626] hover:bg-[#B91C1C] text-white cursor-pointer'
@@ -1903,7 +1908,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                           type="button"
                           onClick={handleMarkResolved}
                           disabled={isMarkedResolved}
-                          className={`flex-1 h-10.5 px-3.5 rounded-[10px] border text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                          className={`flex-1 h-10.5 px-4 rounded-full border text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                             isMarkedResolved
                               ? 'border-[#CBD5E1] bg-[#E2E8F0] text-[#64748B] cursor-not-allowed'
                               : 'border-[#064E3B] bg-[#064E3B] hover:bg-[#053E2F] text-white cursor-pointer'
@@ -1922,7 +1927,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                         <button
                           type="button"
                           onClick={onComplete}
-                          className="w-full h-9 px-4 rounded-[10px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-full h-9 px-4 rounded-full border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer"
                         >
                           Return to Dashboard
                         </button>
@@ -1934,7 +1939,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                         type="button"
                         onClick={handleMarkResolved}
                         disabled={isMarkedResolved}
-                        className={`w-full h-10.5 px-5 rounded-[10px] border text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                        className={`w-full h-10.5 px-5 rounded-full border text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
                           isMarkedResolved
                             ? 'border-[#CBD5E1] bg-[#E2E8F0] text-[#64748B] cursor-not-allowed'
                             : 'border-[#064E3B] bg-[#064E3B] hover:bg-[#053E2F] text-white cursor-pointer'
@@ -1952,7 +1957,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                         <button
                           type="button"
                           onClick={onComplete}
-                          className="w-full h-9 px-4 rounded-[10px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-full h-9 px-4 rounded-full border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer"
                         >
                           Return to Dashboard
                         </button>
@@ -1965,7 +1970,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setLogModalOpen(true)}
-                    className="w-full h-10.5 px-4 rounded-[10px] border border-[#DCE5E0] bg-white hover:bg-[#F5F8F7] text-[#064E3B] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                    className="w-full h-10.5 px-5 rounded-full border border-[#DCE5E0] bg-white hover:bg-[#F5F8F7] text-[#064E3B] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <ClipboardPen
                       className="w-4 h-4 shrink-0"
@@ -1977,7 +1982,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     type="button"
                     onClick={handleMarkResolved}
                     disabled={isMarkedResolved}
-                    className={`w-full h-10.5 px-5 rounded-[10px] border text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                    className={`w-full h-10.5 px-5 rounded-full border text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
                       isMarkedResolved
                         ? 'border-[#CBD5E1] bg-[#E2E8F0] text-[#64748B] cursor-not-allowed'
                         : 'border-[#064E3B] bg-[#064E3B] hover:bg-[#053E2F] text-white cursor-pointer'
@@ -1995,7 +2000,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                     <button
                       type="button"
                       onClick={onComplete}
-                      className="w-full h-9 px-4 rounded-[10px] border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-full h-9 px-4 rounded-full border border-[#DCE5E0] bg-white hover:bg-[#F8FAFC] text-[#475569] text-[13px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer"
                     >
                       Return to Dashboard
                     </button>
@@ -2219,7 +2224,13 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
             {isV4ChatDocked && (
               <section
                 aria-label="Supervisor Chat"
-                className="bg-white border border-[#E8E8E8] rounded-[14px] shadow-2xs flex flex-col min-w-0 overflow-hidden min-h-[580px]"
+                onPointerDown={markChatRead}
+                onFocus={markChatRead}
+                className={`bg-white border rounded-[14px] flex flex-col min-w-0 overflow-hidden min-h-[580px] transition-all duration-300 ${
+                  isChatHighlighted
+                    ? 'border-[#10B981] ring-2 ring-[#10B981]/30 shadow-[0_0_0_4px_rgba(16,185,129,0.14),0_16px_38px_-8px_rgba(6,78,59,0.38)]'
+                    : 'border-[#E8E8E8] shadow-2xs'
+                }`}
               >
                 {/* Chat Header */}
                 <div className="px-3.5 py-3 bg-[#064E3B] text-white flex items-center justify-between gap-2 shrink-0">
@@ -2254,7 +2265,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                 </div>
 
               {/* Messages Thread */}
-              <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll p-3 space-y-2.5 select-text bg-[#FAFBFB]">
+              <div
+                onWheel={markChatRead}
+                onTouchMove={markChatRead}
+                className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll p-3 space-y-2.5 select-text bg-[#FAFBFB]"
+              >
                 {messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center px-3 py-8">
                     <span className="size-10 rounded-full bg-[#E8F8F0] text-[#064E3B] flex items-center justify-center mb-2">
@@ -2357,7 +2372,7 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
                   aria-expanded={false}
                   aria-label="Expand supervisor chat with Vikram Deshmukh"
                   title="Open supervisor chat — Vikram Deshmukh"
-                  className={`sticky bottom-5 w-[56px] py-3 px-1.5 rounded-[28px] bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex flex-col items-center gap-2 transition-all cursor-pointer shrink-0 ${
+                  className={`sticky bottom-5 w-[56px] py-3 px-1.5 rounded-full bg-[#064E3B] hover:bg-[#053E2F] text-white shadow-[0_12px_28px_-6px_rgba(6,78,59,0.45)] flex flex-col items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     isChatHighlighted ? 'ring-4 ring-[#10B981]/40' : ''
                   }`}
                 >
@@ -2435,7 +2450,13 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
       {designVersion !== 'v4' && chatOpen && (
         <section
           aria-label="Supervisor Chat"
-          className="fixed bottom-[78px] right-4 sm:right-6 z-50 w-[calc(100vw-32px)] sm:w-[360px] h-[430px] bg-white rounded-[16px] border border-[#DCE5E0] shadow-[0_24px_48px_-12px_rgba(15,23,42,0.24)] flex flex-col overflow-hidden"
+          onPointerDown={markChatRead}
+          onFocus={markChatRead}
+          className={`fixed bottom-[78px] right-4 sm:right-6 z-50 w-[calc(100vw-32px)] sm:w-[360px] h-[430px] bg-white rounded-[16px] border flex flex-col overflow-hidden transition-all duration-300 ${
+            isChatHighlighted
+              ? 'border-[#10B981] ring-2 ring-[#10B981]/35 shadow-[0_0_0_4px_rgba(16,185,129,0.18),0_24px_52px_-10px_rgba(6,78,59,0.45)]'
+              : 'border-[#DCE5E0] shadow-[0_24px_48px_-12px_rgba(15,23,42,0.24)]'
+          }`}
         >
           {/* Chat Drawer Header */}
           <div className="px-4 py-3 bg-[#064E3B] text-white flex items-center justify-between gap-2 shrink-0">
@@ -2463,7 +2484,11 @@ export const ActiveIncidentView: React.FC<ActiveIncidentViewProps> = ({
           </div>
 
           {/* Messages Thread */}
-          <div className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll p-3.5 space-y-3 select-text bg-[#FAFBFB]">
+          <div
+            onWheel={markChatRead}
+            onTouchMove={markChatRead}
+            className="flex-1 min-h-0 overflow-y-auto sv-timeline-scroll p-3.5 space-y-3 select-text bg-[#FAFBFB]"
+          >
             {messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center px-4">
                 <span className="size-11 rounded-full bg-[#E8F8F0] text-[#064E3B] flex items-center justify-center mb-2.5">
